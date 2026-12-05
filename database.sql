@@ -7,6 +7,12 @@ CREATE TABLE IF NOT EXISTS lawyers (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS google_accounts (
+    google_sub VARBINARY(255) PRIMARY KEY,
+    lawyer_id INT NOT NULL UNIQUE,
+    CONSTRAINT fk_google_accounts_lawyer FOREIGN KEY (lawyer_id) REFERENCES lawyers(id) ON DELETE CASCADE
+);
+
 INSERT IGNORE INTO lawyers (name) VALUES ('Adv. A. Khanna');
 SET @default_lawyer_id = (SELECT id FROM lawyers WHERE name = 'Adv. A. Khanna' LIMIT 1);
 
@@ -15,6 +21,7 @@ CREATE TABLE IF NOT EXISTS diary_entries (
     lawyer_id INT NOT NULL,
     client_name VARCHAR(120) NOT NULL,
     case_title VARCHAR(180) NOT NULL,
+    case_number VARCHAR(60) NOT NULL DEFAULT '',
     court_name VARCHAR(160) NOT NULL,
     hearing_date DATE NOT NULL,
     hearing_time TIME NOT NULL,

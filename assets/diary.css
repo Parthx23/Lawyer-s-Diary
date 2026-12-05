@@ -1,0 +1,216 @@
+.folio-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  contain: strict;
+  overflow: clip;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+.folio-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  perspective: clamp(680px, 105vw, 1500px);
+}
+.folio-scrim, .folio-light, .folio-shadow, .folio-wipe {
+  position: absolute;
+  pointer-events: none;
+}
+.folio-scrim {
+  inset: 0;
+  background: radial-gradient(ellipse at 52% 35%, #56252e, #280f16 87%);
+}
+.folio-light {
+  inset: -12%;
+  background: radial-gradient(ellipse at 48% 43%, #d9895d39, transparent 52%);
+}
+.folio-shadow {
+  width: min(73vw, 670px);
+  height: min(22vh, 180px);
+  top: 66%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #12070bd9, #18080d55 38%, transparent 71%);
+}
+.folio-wipe {
+  inset: 0;
+  transform-origin: top left;
+  will-change: transform;
+  background: linear-gradient(108deg, #efe2ce, #f5ebd9 54%, #f2e9dc);
+}
+.folio-transition[data-direction="close"] .folio-wipe {
+  background: radial-gradient(ellipse at 40% 44%, #642b33b5, #301419), url("collage/paper-grain.webp") #552127;
+}
+.folio-model {
+  position: relative;
+  width: min(84vw, 710px);
+  height: clamp(195px, 50svh, 440px);
+  transform-style: preserve-3d;
+}
+.folio-pages, .folio-leaf, .folio-sheet, .folio-front, .folio-back, .folio-ribbon { position: absolute; }
+.folio-pages, .folio-leaf, .folio-sheet { inset: 0 0 0 50%; }
+.folio-pages {
+  padding: clamp(17px, 4.3vw, 52px) clamp(13px, 3.5vw, 42px);
+  color: #41272a;
+  background: #f3ead8;
+  border-radius: 3px 8px 8px 3px;
+  box-shadow: 2px 2px #dfd1b8, 4px 4px #c5b49c, 6px 6px #e3d4b9, 8px 8px #9f896f, 11px 10px #442022, 13px 18px 22px #190b1252;
+}
+.folio-pages span { display: block; font: 500 clamp(1.34rem, 3.2vw, 3rem)/.96 var(--display); letter-spacing: -.045em; }
+.folio-pages i {
+  display: block;
+  height: 70%;
+  margin-top: 14px;
+  border-left: 1px solid #a34a4877;
+  background: repeating-linear-gradient(transparent 0 21px, #9b776538 22px 23px);
+}
+.folio-leaf, .folio-sheet { transform-origin: left center; transform-style: preserve-3d; }
+.folio-sheet {
+  border: 1px solid #cbb69b;
+  border-radius: 1px 5px 5px 1px;
+  background:
+    repeating-linear-gradient(transparent 0 22px, #946d552b 22px 23px),
+    linear-gradient(90deg, #c8ae92, #eee2cd 13%, #f8eedb 64%, #d6c0a5);
+  box-shadow: 2px 2px 4px #3522242a;
+}
+.folio-ribbon {
+  top: calc(100% - 4px);
+  left: calc(50% + 6px);
+  width: clamp(8px, 1.4vw, 16px);
+  height: clamp(22px, 4.8vh, 48px);
+  transform-origin: top center;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+  background: linear-gradient(90deg, #9b6437, #d69d5e 45%, #aa6c3f);
+}
+.folio-front, .folio-back {
+  inset: -4px -7px -5px 0;
+  backface-visibility: hidden;
+  border-radius: 3px 8px 8px 3px;
+}
+.folio-front {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #652d35a0, #29111ac4), url("collage/paper-grain.webp") #552127;
+  border: 1px solid #7e5253;
+  color: var(--linen);
+  font: 500 clamp(1.66rem, 4.4vw, 3.9rem)/.93 var(--display);
+  letter-spacing: -.06em;
+}
+.folio-front::after {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  border: 1px solid #e3c9a978;
+}
+.folio-front::before {
+  content: "";
+  position: absolute;
+  inset: 2px auto 2px 0;
+  width: 10%;
+  background: linear-gradient(90deg, #210c1359, transparent);
+}
+.folio-seal { font: 400 clamp(1.4rem, 3vw, 2.6rem)/1 Georgia, serif; }
+.folio-back {
+  transform: rotateY(180deg);
+  display: grid;
+  place-items: center;
+  background: linear-gradient(90deg, #eadbc4 84%, #b9a28d);
+  border: 4px solid #54282c;
+  border-radius: 8px 3px 3px 8px;
+  color: #99734c;
+}
+.folio-back::after {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  border: 1px solid #a47e555e;
+}
+.register-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.register-head { flex-wrap: wrap; align-items: center; }
+.view-switch { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--rule); border-radius: 6px; background: #f4ebe0; }
+.view-switch button { min-height: 34px; padding: 3px 11px; border: 0; border-radius: 4px; color: var(--forest); background: transparent; font-weight: 700; }
+.view-switch button:hover { background: #ead8cd; }
+.view-switch button:active { scale: .97; }
+.view-switch button, .calendar-day { -webkit-tap-highlight-color: transparent; }
+.view-switch button[aria-pressed="true"] { color: var(--paper); background: var(--forest); }
+.hearing-calendar { padding: 0 22px 17px; }
+.calendar-header, .daily-docket { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.calendar-header { padding: 11px 0; }
+.calendar-header h3, .daily-docket h3 { font: 500 clamp(1.15rem, 2.15vw, 1.55rem)/1.1 var(--display); color: var(--ink); }
+.calendar-navigation { display: flex; gap: 5px; }
+.calendar-navigation .button, .daily-docket .button { min-height: 34px; padding: 5px 9px; font-size: .8rem; }
+.calendar-table { display: table; table-layout: fixed; width: 100%; border: 1px solid var(--rule); }
+.calendar-table thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; display: table-header-group; }
+.calendar-table tbody { display: table-row-group; }
+.calendar-table tr { display: table-row; padding: 0; }
+.calendar-table th { text-align: center; padding: 6px 0; }
+.calendar-table tbody td { display: table-cell; width: auto; padding: 0; border: 1px solid var(--rule); }
+.calendar-day {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 100%;
+  min-height: clamp(38px, 5.2vw, 62px);
+  padding: 3px;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.1;
+}
+.calendar-day[data-count]:hover, .calendar-day:hover { background: #f0dbd2; }
+.calendar-day[data-count] { background: #f5e9df; }
+.calendar-day[aria-current="date"] { font-weight: 700; box-shadow: inset 0 0 0 2px #ae7b71; }
+.calendar-day[aria-pressed="true"] { background: var(--forest); color: var(--paper); }
+.calendar-day small {
+  min-width: 15px;
+  padding: 2px 4px;
+  margin-top: 3px;
+  border-radius: 10px;
+  background: #e9d4c7;
+  color: #582d31;
+  font-size: .67rem;
+  font-weight: 700;
+}
+.calendar-day:focus-visible { outline-offset: -3px; }
+.calendar-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.calendar-hint { color: var(--muted); margin-top: 8px; font-size: .8rem; }
+.daily-docket { padding: 8px 22px; background: #f6ece0; border-top: 1px solid var(--rule); }
+.matter-history { border-top: 1px solid var(--rule); margin-top: 15px; padding-top: 12px; }
+.matter-history h3 { font-size: .9rem; }
+.matter-history ul { list-style: none; padding: 3px 0 0; margin: 0; }
+.history-link { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 5px 10px; width: 100%; border: 0; border-bottom: 1px solid var(--rule); padding: 8px 0; color: var(--forest); background: transparent; text-align: left; }
+.history-link:hover { background: #f3e9df; text-decoration: underline; }
+@media screen {
+  #printSheet { display: none; }
+}
+@media (max-width: 650px) {
+  .hearing-calendar, .daily-docket { padding-inline: 12px; }
+  .calendar-table th { padding-inline: 0; }
+  .calendar-table tbody td:first-child, .calendar-table tbody td:last-child { padding: 0; }
+  .folio-model { width: 76vw; height: clamp(182px, 42svh, 350px); }
+}
+@media print {
+  body.printing-docket { background: #fff; color: #111; }
+  body.printing-docket > :not(#printSheet) { display: none !important; }
+  #printSheet { padding: 0; color: #111; }
+  #printSheet h1 { color: #111; font-size: 24pt; margin-bottom: 6pt; }
+  #printSheet p { margin-bottom: 12pt; }
+  #printSheet table, #printSheet tbody { display: table; width: 100%; }
+  #printSheet thead { position: static; width: auto; height: auto; clip-path: none; display: table-header-group; }
+  #printSheet tbody { display: table-row-group; }
+  #printSheet tr { display: table-row; break-inside: avoid; }
+  #printSheet th, #printSheet td { display: table-cell; border-bottom: 1px solid #aaa; padding: 6pt; color: #111; }
+}

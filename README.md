@@ -2,14 +2,18 @@
 
 ![Lawyer's Diary banner](assets/lawyers-diary-banner.png)
 
-A small PHP and MySQL project for keeping court hearings in a diary. Enter a lawyer's name to open that lawyer's diary. The first time a name is entered, the app creates a separate diary for it.
+A small PHP and MySQL project for keeping court hearings in a diary. Google sign-in opens a private diary for each account. The demo can be used without signing in.
 
 ## Features
 
-- Separate hearing list for each lawyer
+- Google sign-in and a separate hearing list for each account
 - Add, edit, and delete hearings
-- Search and filter by status or date
-- Simple open-diary animation
+- Search clients, cases, courts, and hearing notes
+- Combine status, court, and date-range filters, then sort or page through matches
+- View hearing notes and the next three scheduled hearings
+- Browse a monthly hearing calendar and print a selected day’s docket
+- Search by case number, view other hearings in the matter, and schedule its next date
+- Open a demo diary with 12 sample records from MySQL and make edits in the current browser session
 - Prepared MySQL queries with PDO
 
 ## Technology
@@ -32,12 +36,28 @@ To keep existing diary entries, do this once:
 
 1. Copy the updated project files into `C:\xampp\htdocs\lawyers-diary`.
 2. Open phpMyAdmin and select the `lawyers_diary` database.
-3. Import `upgrade_multi_lawyer.sql`.
-4. Open `http://localhost/lawyers-diary/` and enter `Adv. A. Khanna` to see the existing entries. New lawyer names get their own diary.
+3. Import `upgrade_multi_lawyer.sql` once if the database predates the `lawyers` table.
+4. Import `upgrade_case_numbers.sql` if the database predates case numbers.
+5. Import `upgrade_google_auth.sql`.
 
-The upgrade adds a `lawyers` table and connects existing entries to the default lawyer. It does not delete the existing hearing records. Do not run the upgrade file a second time.
+`config.php` currently uses port `3307`. Set `DB_PORT` to the port shown for MySQL in your XAMPP Control Panel and keep the database credentials that work on your computer.
 
-If XAMPP MySQL uses a port other than `3306`, set `DB_PORT` in `config.php` to match. A typical XAMPP setup uses `root` with an empty password; keep the values that work on your computer.
+The Google upgrade leaves all existing hearing rows in place. An account’s first Google sign-in creates a new diary. To give a verified owner access to an existing name-based diary, an administrator can point that account’s `google_accounts.lawyer_id` to the verified legacy diary ID. Check both diaries for records before changing the association.
+
+## Enable Google sign-in locally
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), configure your app and create an OAuth client of type **Web application**. Add `http://127.0.0.1:8012/auth/callback.php` as an authorized redirect URI. If using a testing configuration, add your Google account as a test user where required.
+2. Start MySQL. Open PowerShell in this project folder and set the OAuth credentials for the PHP process. If PHP is already running on port 8012, stop that instance first and start it from this PowerShell window.
+
+   ```powershell
+   $env:GOOGLE_CLIENT_ID = Read-Host "Google OAuth client ID"
+   $env:GOOGLE_CLIENT_SECRET = [System.Net.NetworkCredential]::new('', (Read-Host "Google OAuth client secret" -AsSecureString)).Password
+   $diarySessionDir = Join-Path $env:TEMP "lawyers-diary-sessions"
+   New-Item -ItemType Directory -Force $diarySessionDir | Out-Null
+   & "C:\xampp\php\php.exe" -d "session.save_path=$diarySessionDir" -S 127.0.0.1:8012
+   ```
+
+3. Open `http://127.0.0.1:8012/` and select **Continue with Google**. For a different host, port or XAMPP path, set `GOOGLE_REDIRECT_URI` in the PHP process environment and register that exact callback URL in Google. Use an HTTPS callback for a deployed site.
 
 ## Project files
 
@@ -45,26 +65,39 @@ If XAMPP MySQL uses a port other than `3306`, set `DB_PORT` in `config.php` to m
 - `config.php` — PDO connection settings
 - `database.sql` — database schema and sample data for a new installation
 - `upgrade_multi_lawyer.sql` — one-time upgrade for an existing installation
-- `api/lawyers.php` — find or create a diary by lawyer name
-- `api/entries.php` — list and change hearings for one lawyer
+- `auth/` — Google sign-in, callback and sign-out
+- `api/lawyers.php` — open the signed-in diary or initialize the session’s demo
+- `api/entries.php` — list and change entries in the authorized diary
 - `assets/app.js` — page animation, Ajax, form, search, and filters
 - `assets/style.css` — diary look and responsive layout
 
 ## Database design
 
-There are two tables:
+There are three tables:
 
-- `lawyers`: one row for each diary name.
+- `lawyers`: one row for each diary.
+- `google_accounts`: maps a stable Google account ID to a diary.
 - `diary_entries`: hearing details, linked to a lawyer by `lawyer_id`.
 
-Each diary request filters by `lawyer_id`, so one lawyer's hearing rows are separated from another's. This student project uses names as a simple selector; it does not include passwords or secure user sign-in.
+The server reads the authorized diary’s ID from its PHP session and scopes private hearing requests to that ID.
 
 ## How it works
 
-1. Enter a lawyer's name on the closed diary cover.
-2. JavaScript sends the name to `api/lawyers.php`. PHP opens an existing diary or creates a new one.
-3. The cover animation plays and the app loads that lawyer's entries from `api/entries.php`.
-4. Add, edit, or delete actions send JSON with Fetch. PHP runs prepared SQL statements and returns the updated result.
+1. Select **Continue with Google** on the sign-in page.
+2. PHP verifies the Google callback and starts a session for the associated diary.
+3. `api/entries.php` loads that lawyer's hearing rows from MySQL and returns them as JSON.
+4. The browser keeps those rows in memory. Each row must pass every selected filter. Search is case-insensitive and each word must appear in the client, case, case number, court, or notes. The date range includes both endpoints.
+5. JavaScript sorts the matches and displays up to six per page. The match count and **How filtering works** panel update as you change filters.
+6. Add, edit, or delete actions send JSON with Fetch. PHP saves private hearings to MySQL and demo edits to the current session, then the browser fetches the updated diary.
+
+## Presentation walkthrough
+
+1. Scroll through the courtroom collage to **Sign in, Your Honor**, then click **Open demo diary**. The app copies 12 sample hearings from MySQL into the browser’s session.
+2. Search for **Mehta** to show 3 of 12 hearings. Select **Upcoming** to narrow that to 1 of 12, then select **City Civil Court**. The active filters are visible above the table and can be removed individually.
+3. Open the matching record to show its hearing date and notes. Try searching for **survey report** to demonstrate that the search also checks notes.
+4. Expand **How filtering works** if it is collapsed. MySQL selects the active lawyer's records, PHP returns them in one JSON response, and the browser applies the filters without another database request.
+5. Clear the filters, add a hearing, and reopen the demo diary in the same browser session to see the new record.
+6. Open **Calendar** and choose a date with a hearing count. Show the daily docket and **Print docket**, then open a hearing in case **CS 104/2026** to show the matter history and **Schedule next hearing**.
 
 ## Viva points
 

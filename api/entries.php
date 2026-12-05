@@ -1,59 +1,110 @@
 <?php
-require_once __DIR__ . '/../config.php';
-header('Content-Type: application/json; charset=utf-8');
+declare(strict_types=1);
+require_once __DIR__ . '/bootstrap.php';
 
-function respond(array $data, int $status = 200): never {
-    http_response_code($status);
-    echo json_encode($data);
-    exit;
+$method = $_SERVER['REQUEST_METHOD'];
+if (!in_array($method, ['GET', 'POST'], true)) respond(['error' => 'Method not allowed.'], 405);
+$demo = ($_GET['demo'] ?? '') === '1';
+$lawyerId = $_SESSION['lawyer']['id'] ?? null;
+if ($demo ? !isset($_SESSION['demo_entries']) : !$lawyerId) {
+    respond(['error' => $demo ? 'Open the demo diary first.' : 'Sign in with Google to access your diary.'], 401);
 }
 
 try {
-    $pdo = db();
-    $method = $_SERVER['REQUEST_METHOD'];
-
     if ($method === 'GET') {
-        $lawyerId = (int)($_GET['lawyer_id'] ?? 0);
-        if ($lawyerId < 1) respond(['error' => 'Choose a lawyer first.'], 422);
-        $statement = $pdo->prepare('SELECT id, client_name, case_title, court_name, hearing_date, hearing_time, status, notes FROM diary_entries WHERE lawyer_id = ? ORDER BY hearing_date ASC, hearing_time ASC');
+        if ($demo) {
+            $entries = array_values($_SESSION['demo_entries']);
+            usort($entries, static fn ($a, $b) => [$a['hearing_date'], $a['hearing_time'], $a['id']]
+                <=> [$b['hearing_date'], $b['hearing_time'], $b['id']]);
+            respond(['entries' => $entries]);
+        }
+        session_write_close();
+        $statement = db()->prepare('SELECT id, client_name, case_title, case_number, court_name, hearing_date, hearing_time, status, notes FROM diary_entries WHERE lawyer_id = ? ORDER BY hearing_date, hearing_time, id');
         $statement->execute([$lawyerId]);
         respond(['entries' => $statement->fetchAll()]);
     }
 
-    if ($method !== 'POST') respond(['error' => 'Method not allowed.'], 405);
-    $input = json_decode(file_get_contents('php://input'), true) ?? [];
-    $lawyerId = (int)($input['lawyer_id'] ?? 0);
-    if ($lawyerId < 1) respond(['error' => 'Choose a lawyer first.'], 422);
-
+    $input = readJsonPost();
     $action = $input['action'] ?? '';
+    if (!in_array($action, ['create', 'update', 'delete'], true)) respond(['error' => 'Invalid hearing action.'], 422);
+
+    $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($action !== 'create' && !$id) respond(['error' => 'Choose a valid hearing.'], 422);
+
+    if (!$demo) {
+        session_write_close();
+        $pdo = db();
+    }
+
     if ($action === 'delete') {
-        $statement = $pdo->prepare('DELETE FROM diary_entries WHERE id = ? AND lawyer_id = ?');
-        $statement->execute([(int)($input['id'] ?? 0), $lawyerId]);
+        if ($demo) {
+            if (!isset($_SESSION['demo_entries'][$id])) respond(['error' => 'Hearing not found.'], 404);
+            unset($_SESSION['demo_entries'][$id]);
+        } else {
+            $statement = $pdo->prepare('DELETE FROM diary_entries WHERE id = ? AND lawyer_id = ?');
+            $statement->execute([$id, $lawyerId]);
+            if ($statement->rowCount() === 0) respond(['error' => 'Hearing not found.'], 404);
+        }
         respond(['message' => 'Hearing deleted.']);
     }
 
-    $required = ['client_name', 'case_title', 'court_name', 'hearing_date', 'hearing_time', 'status'];
-    foreach ($required as $field) {
-        if (trim((string)($input[$field] ?? '')) === '') respond(['error' => 'Please fill in all required fields.'], 422);
+    $entry = [];
+    foreach (['client_name' => 120, 'case_title' => 180, 'court_name' => 160] as $field => $max) {
+        $value = $input[$field] ?? null;
+        if (!is_string($value) || trim($value) === '' || mb_strlen(trim($value)) > $max) {
+            respond(['error' => 'Check the client name, case title and court name.'], 422);
+        }
+        $entry[$field] = trim($value);
     }
-    if (!in_array($input['status'], ['Upcoming', 'Completed', 'Adjourned'], true)) {
+
+    $date = $input['hearing_date'] ?? '';
+    $time = $input['hearing_time'] ?? '';
+    if (!is_string($date) || !preg_match('/\A([1-9][0-9]{3})-([0-9]{2})-([0-9]{2})\z/', $date, $parts)
+        || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])
+        || !is_string($time) || !preg_match('/\A(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?\z/', $time)
+    ) respond(['error' => 'Enter a valid hearing date and time.'], 422);
+
+    $status = $input['status'] ?? '';
+    if (!in_array($status, ['Upcoming', 'Completed', 'Adjourned'], true)) {
         respond(['error' => 'Choose a valid status.'], 422);
     }
-    $values = [
-        trim($input['client_name']), trim($input['case_title']), trim($input['court_name']),
-        $input['hearing_date'], $input['hearing_time'], $input['status'], trim($input['notes'] ?? '')
-    ];
-    if ($action === 'update') {
-        $values[] = (int)($input['id'] ?? 0);
-        $values[] = $lawyerId;
-        $statement = $pdo->prepare('UPDATE diary_entries SET client_name=?, case_title=?, court_name=?, hearing_date=?, hearing_time=?, status=?, notes=? WHERE id=? AND lawyer_id=?');
-        $statement->execute($values);
-        respond(['message' => 'Hearing updated.']);
+    $notes = $input['notes'] ?? '';
+    if (!is_string($notes) || strlen($notes) > 65535) respond(['error' => 'Shorten the hearing notes.'], 422);
+
+    $caseNumber = $input['case_number'] ?? null;
+    if ($caseNumber !== null && (!is_string($caseNumber) || mb_strlen(trim($caseNumber)) > 60)) {
+        respond(['error' => 'Enter a case number up to 60 characters.'], 422);
     }
-    $values[] = $lawyerId;
-    $statement = $pdo->prepare('INSERT INTO diary_entries (client_name, case_title, court_name, hearing_date, hearing_time, status, notes, lawyer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-    $statement->execute($values);
-    respond(['message' => 'Hearing added.']);
+    $entry += [
+        'hearing_date' => $date,
+        'hearing_time' => strlen($time) === 5 ? $time . ':00' : $time,
+        'status' => $status,
+        'notes' => trim($notes),
+        'case_number' => $caseNumber === null ? null : trim($caseNumber),
+    ];
+
+    if ($demo) {
+        if ($action === 'update' && !isset($_SESSION['demo_entries'][$id])) respond(['error' => 'Hearing not found.'], 404);
+        if ($action === 'create') $id = $_SESSION['demo_next_id']++;
+        $entry['case_number'] ??= $_SESSION['demo_entries'][$id]['case_number'] ?? '';
+        $_SESSION['demo_entries'][$id] = ['id' => $id] + $entry;
+    } elseif ($action === 'update') {
+        $statement = $pdo->prepare('UPDATE diary_entries SET client_name=?, case_title=?, court_name=?, hearing_date=?, hearing_time=?, status=?, notes=?, case_number=COALESCE(?,case_number) WHERE id=? AND lawyer_id=?');
+        $statement->execute([...array_values($entry), $id, $lawyerId]);
+        if ($statement->rowCount() === 0) {
+            $check = $pdo->prepare('SELECT 1 FROM diary_entries WHERE id = ? AND lawyer_id = ?');
+            $check->execute([$id, $lawyerId]);
+            if (!$check->fetchColumn()) respond(['error' => 'Hearing not found.'], 404);
+        }
+    } else {
+        $entry['case_number'] ??= '';
+        $statement = $pdo->prepare('INSERT INTO diary_entries (client_name, case_title, court_name, hearing_date, hearing_time, status, notes, case_number, lawyer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $statement->execute([...array_values($entry), $lawyerId]);
+    }
+    respond(['message' => $action === 'create' ? 'Hearing added.' : 'Hearing updated.']);
 } catch (Throwable $error) {
+    if ($error instanceof PDOException && $error->getCode() === '42S22') {
+        respond(['error' => 'Update the diary database by importing upgrade_case_numbers.sql.'], 500);
+    }
     respond(['error' => 'Could not complete the request. Check the database connection.'], 500);
 }

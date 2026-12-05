@@ -1,89 +1,278 @@
 <?php
-require_once __DIR__ . '/config.php';
-$databaseReady = true;
-try { db()->query('SELECT 1 FROM diary_entries LIMIT 1'); } catch (Throwable $error) { $databaseReady = false; }
+require_once __DIR__ . '/auth/session.php';
+require_once __DIR__ . '/auth/oauth.php';
+
+$signedIn = isset($_SESSION['lawyer']);
+$googleReady = googleConfig() !== null;
+$openAfterSignIn = $signedIn && !empty($_SESSION['open_after_sign_in']);
+$signInMessage = $_SESSION['sign_in_message'] ?? '';
+$csrf = htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8');
+unset($_SESSION['open_after_sign_in'], $_SESSION['sign_in_message']);
+session_write_close();
 ?>
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lawyer's Diary</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="<?= $csrf ?>">
+  <meta name="theme-color" content="#301419">
+  <meta name="description" content="Open Lawyer’s Diary to find cases, track court hearings, and review hearing notes.">
+  <title>Lawyer’s Diary</title>
+  <link rel="icon" href="assets/favicon.ico" sizes="16x16 32x32">
+  <link rel="preload" href="assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/fraunces-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/entrance.css">
+  <link rel="stylesheet" href="assets/diary.css">
 </head>
-<body>
-<section class="landing" id="landing">
-  <div class="closed-book" id="closedBook">
-    <div class="cover-inner">
-      <div class="cover-mark">LD</div>
-      <div class="eyebrow">A PERSONAL COURT PLANNER</div>
-      <h1>Lawyer's Diary</h1>
-      <p>Keep every hearing in one place.</p>
-      <form id="lawyerForm">
-        <label for="lawyerNameInput">Lawyer's name</label>
-        <input id="lawyerNameInput" name="name" maxlength="120" required placeholder="Enter your name" autocomplete="name">
-        <button class="button cover-button" id="openDiaryButton" type="submit">Open diary <span>&rarr;</span></button>
-      </form>
-      <div class="cover-help">Enter your name to open or create your diary.</div>
+<body<?= $openAfterSignIn ? ' data-open-after-sign-in' : '' ?>>
+<a class="skip-link" id="skipLink" href="#sign-in">Skip to sign in</a>
+<header class="masthead" id="workspaceHeader" hidden>
+  <div class="shell masthead-inner">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">&#9878;</span><span>Lawyer’s Diary</span></div>
+    <div class="masthead-actions" id="diaryActions" hidden>
+      <span class="lawyer-name" id="currentLawyerName"></span>
+      <button class="button switch-button" id="changeLawyerBtn" type="button">Switch diary <span aria-hidden="true">&rarr;</span></button>
     </div>
-    <div class="page-turn" aria-hidden="true"></div>
   </div>
-  <div class="landing-error" id="lawyerError" role="alert"></div>
-</section>
+</header>
 
-<main class="main-content" id="workspace" hidden>
-  <header class="topbar">
-    <a class="brand" href="#"><span class="brand-mark">LD</span><span>Lawyer's Diary<small id="currentLawyerName">HEARING PLANNER</small></span></a>
-    <div class="top-actions"><span id="todayLabel"></span><button class="button change-button" id="changeLawyerBtn" type="button">Change lawyer</button><button class="button primary" id="addEntryBtn" type="button"><span>+</span> Add hearing</button></div>
-  </header>
-  <?php if (!$databaseReady): ?><div class="setup-alert">Database not connected. Check the database settings in <code>config.php</code>.</div><?php endif; ?>
-  <section class="book-spread" aria-label="Hearing diary">
-    <div class="page page-main">
-      <div class="page-heading"><div><div class="eyebrow">YOUR SCHEDULE</div><h1>Hearing diary</h1></div><button class="text-button" id="clearSearch">Clear filters</button></div>
-      <div class="toolbar">
-        <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search diary"></label>
-        <select id="statusFilter" aria-label="Filter by status"><option value="">All status</option><option>Upcoming</option><option>Completed</option><option>Adjourned</option></select>
-        <input id="dateFilter" type="date" aria-label="Filter by hearing date">
+<main id="landing">
+  <section class="court-cover" id="cover" aria-labelledby="coverTitle">
+    <div class="court-poster" id="courtPoster" tabindex="-1">
+      <div class="cover-top">
+        <div class="cover-brand"><span class="cover-seal" aria-hidden="true">&#9878;</span> Lawyer’s Diary</div>
+        <a class="cover-link" href="#sign-in">Sign in <span aria-hidden="true">&darr;</span></a>
       </div>
-      <div class="table-wrap"><table><thead><tr><th>DATE / TIME</th><th>CLIENT / CASE</th><th>COURT</th><th>STATUS</th><th></th></tr></thead><tbody id="entriesBody"><tr><td colspan="5" class="empty-state">Loading diary...</td></tr></tbody></table></div>
-      <div class="table-footer"><span id="resultCount">-</span><span>All hearings</span></div>
+      <div class="cover-collage" aria-hidden="true">
+        <img class="cutout newsprint-top" src="assets/collage/newsprint.webp" srcset="assets/collage/newsprint-small.webp 320w, assets/collage/newsprint.webp 660w" sizes="(max-width: 720px) 53vw, 32vw" alt="" width="660" height="419" fetchpriority="low" decoding="async">
+        <img class="cutout law-books" src="assets/collage/books.webp" srcset="assets/collage/books-small.webp 320w, assets/collage/books.webp 656w" sizes="(max-width: 720px) 37vw, 27vw" alt="" width="656" height="474" fetchpriority="low" decoding="async">
+        <img class="cutout judge-gavel" src="assets/collage/gavel.webp" srcset="assets/collage/gavel-small.webp 320w, assets/collage/gavel.webp 660w" sizes="(max-width: 720px) 46vw, 32vw" alt="" width="660" height="477" fetchpriority="low" decoding="async">
+        <img class="cutout justice-scales" src="assets/collage/scales.webp" srcset="assets/collage/scales-small.webp 320w, assets/collage/scales.webp 543w" sizes="(max-width: 720px) 43vw, 25vw" alt="" width="543" height="500" fetchpriority="low" decoding="async">
+        <img class="cutout newsprint-bottom" src="assets/collage/newsprint.webp" srcset="assets/collage/newsprint-small.webp 320w, assets/collage/newsprint.webp 660w" sizes="(max-width: 720px) 53vw, 32vw" alt="" width="660" height="419" fetchpriority="low" decoding="async">
+      </div>
+      <div class="cover-type">
+        <h1 id="coverTitle">Lawyer’s <em>Diary</em></h1>
+        <p>The court hearing register</p>
+      </div>
+      <a class="cover-scroll" href="#sign-in"><span>Scroll to enter</span><span class="scroll-arrow" aria-hidden="true">&darr;</span></a>
     </div>
-    <aside class="page page-side">
-      <div class="date-stamp"><span id="dayNumber"></span><span><b id="monthName"></b><small id="weekdayName"></small></span></div>
-      <div class="eyebrow">AT A GLANCE</div><h2>This week</h2>
-      <div class="quick-counts">
-        <div><span>Upcoming</span><strong id="upcomingCount">-</strong></div>
-        <div><span>Clients</span><strong id="weekCount">-</strong></div>
-        <div><span>Completed</span><strong id="completedCount">-</strong></div>
-      </div>
-      <div class="next-heading"><div class="eyebrow">ON THE CALENDAR</div><h2>Next hearings</h2></div>
-      <div class="next-list" id="nextHearings"><div class="next-empty">Your next hearings will appear here.</div></div>
-      <p class="page-note">One day at a time.</p>
-    </aside>
   </section>
-  <footer>Lawyer's Diary <span>&middot;</span> Keep every hearing in view</footer>
+
+  <section class="entry-chapter" id="sign-in" aria-labelledby="signInTitle" tabindex="-1">
+    <div class="shell">
+      <a class="back-cover" href="#cover"><span aria-hidden="true">&uarr;</span> Back to cover</a>
+      <div class="entry-spread">
+        <div class="entry-cover" aria-hidden="true">
+          <div class="entry-cover-frame">
+            <span class="cover-seal">&#9878;</span>
+            <p>Court hearing<br><em>register</em></p>
+            <img src="assets/collage/books.webp" srcset="assets/collage/books-small.webp 320w, assets/collage/books.webp 656w" sizes="(max-width: 560px) 50vw, 36vw" alt="" width="656" height="474" loading="lazy" decoding="async">
+          </div>
+        </div>
+        <div class="entry-page">
+          <h2 id="signInTitle">Sign in,<br><em>Your Honor.</em></h2>
+          <p class="landing-intro"><?= $signedIn ? 'Your private hearing diary is ready.' : 'Use your Google account to open your private hearing diary.' ?></p>
+          <div class="sign-in-actions">
+            <?php if ($signedIn): ?>
+              <button class="button primary" id="openDiaryButton" type="button">Open my diary <span aria-hidden="true">&rarr;</span></button>
+              <form action="auth/logout.php" method="post">
+                <input type="hidden" name="csrf" value="<?= $csrf ?>">
+                <button class="text-button" type="submit">Sign out</button>
+              </form>
+            <?php elseif ($googleReady): ?>
+              <a class="button google-sign-in" id="googleSignIn" href="auth/google.php">Continue with Google <span aria-hidden="true">&rarr;</span></a>
+            <?php else: ?>
+              <button class="button google-sign-in" type="button" disabled>Continue with Google</button>
+              <p class="landing-help">Google sign-in needs an OAuth client. The demo is available below.</p>
+            <?php endif; ?>
+          </div>
+          <div class="demo-access">
+            <button class="text-button" id="openDemoButton" type="button">Open demo diary <span aria-hidden="true">&nearr;</span></button>
+            <span>Practice with sample hearings in this browser session.</span>
+          </div>
+          <p class="error" id="lawyerError" role="alert"<?= $signInMessage === '' ? ' hidden' : '' ?>><?= htmlspecialchars($signInMessage, ENT_QUOTES, 'UTF-8') ?></p>
+          <noscript><p class="error">Enable JavaScript to open a diary.</p></noscript>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
-<div class="modal-backdrop" id="modalBackdrop" hidden>
-  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-head"><div><div class="eyebrow">DIARY ENTRY</div><h2 id="modalTitle">Add hearing</h2></div><button class="close-button" id="closeModal" aria-label="Close">&times;</button></div>
-    <form id="entryForm">
-      <input type="hidden" name="id">
-      <div class="form-grid">
-        <label>Client<input name="client_name" required maxlength="120" placeholder="Client name"></label>
-        <label>Case<input name="case_title" required maxlength="180" placeholder="Case or matter"></label>
-        <label class="full">Court<input name="court_name" required maxlength="160" placeholder="Court name and number"></label>
-        <label>Date<input name="hearing_date" type="date" required></label>
-        <label>Time<input name="hearing_time" type="time" required></label>
-        <label>Status<select name="status"><option>Upcoming</option><option>Completed</option><option>Adjourned</option></select></label>
-        <label class="full">Notes <span class="optional">(optional)</span><textarea name="notes" rows="3" placeholder="Reminder or next step"></textarea></label>
-      </div>
-      <div class="form-error" id="formError"></div>
-      <div class="modal-actions"><button type="button" class="button quiet" id="cancelModal">Cancel</button><button class="button primary" type="submit" id="saveButton">Save hearing</button></div>
-    </form>
+
+<main class="shell workspace" id="workspace" hidden>
+  <section class="hero" aria-labelledby="workspaceTitle">
+    <div class="hero-content">
+      <p class="eyebrow" id="todayLabel"></p>
+      <h1 id="workspaceTitle" tabindex="-1">Hearing diary</h1>
+      <p>Manage court dates, case records, and hearing notes.</p>
+    </div>
+    <button class="button primary add-button" id="addEntryBtn" type="button"><span aria-hidden="true">+</span> Add hearing</button>
   </section>
+
+  <section class="metrics" aria-label="Hearing totals">
+    <div class="metric"><span>All hearings</span><strong id="totalCount">–</strong></div>
+    <div class="metric metric-upcoming"><span>Upcoming</span><strong id="upcomingCount">–</strong></div>
+    <div class="metric metric-completed"><span>Completed</span><strong id="completedCount">–</strong></div>
+    <div class="metric metric-adjourned"><span>Adjourned</span><strong id="adjournedCount">–</strong></div>
+  </section>
+
+  <div class="workspace-grid">
+    <section class="register panel" aria-labelledby="registerTitle">
+      <div class="register-head">
+        <div>
+          <h2 id="registerTitle">Case register</h2>
+          <p>Search case records and combine filters.</p>
+        </div>
+        <div class="register-tools">
+          <button class="text-button" id="clearFilters" type="button" hidden>Clear filters</button>
+          <div class="view-switch" role="group" aria-label="Hearing view">
+            <button id="showRegister" type="button" aria-pressed="true">Register</button>
+            <button id="showCalendar" type="button" aria-pressed="false">Calendar</button>
+          </div>
+        </div>
+      </div>
+      <div class="filters">
+        <label class="search-field"><span>Search hearings</span><input id="searchInput" type="search" placeholder="Case no., client, court, or notes"></label>
+        <label>Status<select id="statusFilter"><option value="">All statuses</option><option>Upcoming</option><option>Completed</option><option>Adjourned</option></select></label>
+        <label>Court<select id="courtFilter"><option value="">All courts</option></select></label>
+        <details class="date-filter" id="dateFilterMenu">
+          <summary>Date range</summary>
+          <div class="date-fields">
+            <label>From<input id="startDate" type="date" aria-describedby="dateError"></label>
+            <label>Through<input id="endDate" type="date" aria-describedby="dateError"></label>
+            <p class="error" id="dateError" hidden></p>
+          </div>
+        </details>
+      </div>
+      <div class="active-filters" id="activeFilters" aria-label="Active filters" hidden></div>
+      <div class="results-bar">
+        <p id="resultCount" role="status">Loading hearings…</p>
+        <label class="sort-control">Sort by <select id="sortOrder"><option value="asc">Earliest date</option><option value="desc">Latest date</option><option value="client">Client name</option></select></label>
+      </div>
+      <section class="hearing-calendar" id="hearingCalendar" aria-labelledby="calendarMonth" hidden>
+        <div class="calendar-header">
+          <h3 id="calendarMonth" aria-live="polite"></h3>
+          <div class="calendar-navigation">
+            <button class="button secondary" id="previousMonth" type="button" aria-label="Previous month">&larr;</button>
+            <button class="button secondary" id="currentMonth" type="button">This month</button>
+            <button class="button secondary" id="nextMonth" type="button" aria-label="Next month">&rarr;</button>
+          </div>
+        </div>
+        <table class="calendar-table" aria-labelledby="calendarMonth">
+          <thead><tr><th scope="col" abbr="Monday">Mon</th><th scope="col" abbr="Tuesday">Tue</th><th scope="col" abbr="Wednesday">Wed</th><th scope="col" abbr="Thursday">Thu</th><th scope="col" abbr="Friday">Fri</th><th scope="col" abbr="Saturday">Sat</th><th scope="col" abbr="Sunday">Sun</th></tr></thead>
+          <tbody id="calendarDays"></tbody>
+        </table>
+        <p class="calendar-hint">Choose a date to view its docket. Counts reflect your search, status, and court filters.</p>
+      </section>
+      <div class="daily-docket" id="dailyDocket" hidden>
+        <h3 id="docketDate" tabindex="-1"></h3>
+        <button class="button secondary" type="button" id="printDocket">Print docket</button>
+      </div>
+      <div class="table-wrap" id="registerTable">
+        <table role="table" aria-label="Hearing records">
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Hearing date</th><th scope="col" role="columnheader">Case / client</th><th scope="col" role="columnheader">Court</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Details</th></tr></thead>
+          <tbody id="entriesBody" role="rowgroup"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="registerMessage" hidden>
+        <strong id="messageTitle"></strong>
+        <p id="messageText"></p>
+        <button class="button secondary" id="messageAction" type="button" hidden></button>
+      </div>
+      <nav class="pagination" id="pagination" aria-label="Register pages" hidden>
+        <span id="pageLabel"></span>
+        <div><button class="button secondary" id="previousPage" type="button" aria-label="Previous page">&larr;</button><button class="button secondary" id="nextPage" type="button" aria-label="Next page">&rarr;</button></div>
+      </nav>
+    </section>
+
+    <aside class="rail">
+      <section class="agenda panel" aria-labelledby="agendaTitle">
+        <h2 id="agendaTitle">Next on the docket</h2>
+        <p>Upcoming hearings · earliest first</p>
+        <ul id="nextHearings" class="agenda-list"></ul>
+      </section>
+      <details class="data-flow panel" id="dataFlow">
+        <summary>How filtering works</summary>
+        <ol>
+          <li><strong>MySQL</strong><span id="sourceExplanation">PHP selects hearing rows for the active account.</span></li>
+          <li><strong>PHP API → JSON</strong><span id="loadedCount">Waiting for hearing records.</span></li>
+          <li><strong>Browser → Case register</strong><span id="filterExplanation"></span></li>
+        </ol>
+      </details>
+    </aside>
+  </div>
+  <footer class="footer"><span>Lawyer’s Diary</span><span id="connectionStatus"></span></footer>
+</main>
+
+<div class="folio-transition" id="folioTransition" aria-hidden="true" hidden>
+  <div class="folio-stage">
+    <div class="folio-scrim"></div>
+    <div class="folio-light"></div>
+    <div class="folio-shadow"></div>
+    <div class="folio-model">
+      <div class="folio-pages"><span>Hearing diary</span><i></i></div>
+      <div class="folio-ribbon"></div>
+      <div class="folio-sheet"></div>
+      <div class="folio-sheet"></div>
+      <div class="folio-sheet"></div>
+      <div class="folio-leaf">
+        <div class="folio-front"><span class="folio-seal">&#9878;</span><span>Lawyer’s<br><em>Diary</em></span></div>
+        <div class="folio-back"><span class="folio-seal">&#9878;</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="folio-wipe"></div>
 </div>
-<div class="toast" id="toast"></div>
-<script src="assets/app.js"></script>
+<section id="printSheet" aria-label="Printable daily docket" hidden></section>
+
+<dialog id="recordDialog" aria-labelledby="recordTitle">
+  <div class="modal-head">
+    <div><p class="eyebrow" id="recordNumber"></p><h2 id="recordTitle" tabindex="-1"></h2></div>
+    <button class="button icon-button" type="button" id="closeRecord" aria-label="Close hearing details">&times;</button>
+  </div>
+  <dl id="recordDetails" class="record-details"></dl>
+  <div class="record-notes"><h3>Hearing notes</h3><p id="recordNotes"></p></div>
+  <section class="matter-history" id="matterHistory" aria-labelledby="historyTitle" hidden>
+    <h3 id="historyTitle">Other hearings in this matter</h3>
+    <ul id="historyList"></ul>
+  </section>
+  <p class="error" id="recordError" role="alert" hidden></p>
+  <div class="modal-actions">
+    <button class="button danger" id="deleteRecord" type="button">Delete hearing</button>
+    <button class="button primary" id="editRecord" type="button">Edit hearing</button>
+    <button class="button secondary" id="scheduleNext" type="button">Schedule next hearing</button>
+  </div>
+</dialog>
+
+<dialog id="entryDialog" aria-labelledby="modalTitle">
+  <div class="modal-head">
+    <h2 id="modalTitle">Add hearing</h2>
+    <button class="button icon-button" type="button" id="closeModal" aria-label="Close form">&times;</button>
+  </div>
+  <form id="entryForm">
+    <input type="hidden" name="id">
+    <div class="form-grid">
+      <label>Client<input name="client_name" required maxlength="120" placeholder="Client name"></label>
+      <label>Case<input name="case_title" required maxlength="180" placeholder="Case or matter"></label>
+        <label>Court<input name="court_name" required maxlength="160" placeholder="Court name and number"></label>
+        <label>Case number (optional)<input name="case_number" maxlength="60" placeholder="e.g. CS 104/2026"></label>
+      <label>Hearing date<input name="hearing_date" type="date" required></label>
+      <label>Hearing time<input name="hearing_time" type="time" required></label>
+      <label>Status<select name="status"><option>Upcoming</option><option>Completed</option><option>Adjourned</option></select></label>
+      <label class="full">Notes (optional)<textarea name="notes" rows="3" placeholder="Reminder or next step"></textarea></label>
+    </div>
+    <p class="error" id="formError" role="alert" hidden></p>
+    <div class="modal-actions"><button type="button" class="button secondary" id="cancelModal">Cancel</button><button class="button primary" type="submit" id="saveButton">Save hearing</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+<script src="assets/vendor/gsap.min.js" defer></script>
+<script src="assets/vendor/ScrollTrigger.min.js" defer></script>
+<script src="assets/vendor/lenis.min.js" defer></script>
+<script src="assets/entrance.js" defer></script>
+<script src="assets/folio.js" defer></script>
+<script src="assets/calendar.js" defer></script>
+<script src="assets/app.js" defer></script>
 </body>
 </html>

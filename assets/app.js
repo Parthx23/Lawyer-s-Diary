@@ -1,124 +1,563 @@
-const API = 'api/entries.php';
-let entries = [];
-let currentLawyer = null;
+﻿const API = 'api/entries.php';
+const PAGE_SIZE = 6;
 const $ = (selector) => document.querySelector(selector);
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const localDate = (date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-const prettyDate = (value) => new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'});
-const prettyTime = (value) => new Date(`2000-01-01T${value}`).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'});
+const csrfToken = $('meta[name="csrf-token"]').content;
+const form = $('#entryForm');
+const entryDialog = $('#entryDialog');
+const recordDialog = $('#recordDialog');
+const filters = ['searchInput', 'statusFilter', 'courtFilter', 'startDate', 'endDate'];
+const number = new Intl.NumberFormat();
+const fullDate = new Intl.DateTimeFormat(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
+const shortMonth = new Intl.DateTimeFormat(undefined, {month: 'short'});
+const timeFormat = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit'});
+let currentLawyer = null;
+let activeDiaryIsDemo = false;
+let entries = [];
+let page = 1;
+let loadState = 'loading';
+let loadRequest;
+let selectedRecord;
+let recordTrigger;
+let busy = false;
+let turningDiary = false;
+let calendarVisible = false;
+let docketMatches = [];
+let toastTimer;
+
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[char]));
+const hearingDate = (value) => new Date(value + 'T00:00:00');
+const prettyDate = (value) => fullDate.format(hearingDate(value));
+const prettyTime = (value) => timeFormat.format(new Date('2000-01-01T' + value));
+const dateKey = (date) => [
+  date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')
+].join('-');
+const compareDates = (a, b) =>
+  a.hearing_date.localeCompare(b.hearing_date) || a.hearing_time.localeCompare(b.hearing_time);
+const statusPill = (status) =>
+  '<span class="pill status-' + escapeHtml(status.toLowerCase()) + '">' + escapeHtml(status) + '</span>';
+
+const calendar = new HearingCalendar($('#hearingCalendar'), (day) => {
+  $('#startDate').value = day;
+  $('#endDate').value = day;
+  page = 1;
+  setCalendarVisible(false);
+  $('#docketDate').focus();
+});
+
+async function request(url, values, signal) {
+  const options = values ? {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+    body: JSON.stringify(values)
+  } : {signal};
+  const response = await fetch(url, options);
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.error || 'Could not reach the diary API. Try again.');
+  return data;
+}
+
+function showError(selector, message = '') {
+  const element = $(selector);
+  element.textContent = message;
+  element.hidden = !message;
+}
+
+function showRegisterMessage(title = '', description = '', action = '') {
+  $('#registerMessage').hidden = !title;
+  $('#messageTitle').textContent = title;
+  $('#messageText').textContent = description;
+  $('#messageAction').textContent = action;
+  $('#messageAction').hidden = !action;
+}
+
+function renderFilters(activeFilters) {
+  $('#clearFilters').hidden = !activeFilters.length;
+  const chips = $('#activeFilters');
+  chips.hidden = !activeFilters.length;
+  chips.innerHTML = activeFilters.map(([id, label]) =>
+    `<button class="filter-chip" data-clear="${id}" aria-label="Remove ${escapeHtml(label)} filter">${escapeHtml(label)} <span aria-hidden="true">&times;</span></button>`
+  ).join('');
+}
 
 function render() {
-  const query = $('#searchInput').value.trim().toLowerCase();
+  const query = $('#searchInput').value.trim();
   const status = $('#statusFilter').value;
-  const date = $('#dateFilter').value;
-  const filtered = entries.filter((entry) => {
-    const matchesText = `${entry.client_name} ${entry.case_title} ${entry.court_name} ${entry.notes}`.toLowerCase().includes(query);
-    return matchesText && (!status || entry.status === status) && (!date || entry.hearing_date === date);
-  });
-  $('#entriesBody').innerHTML = filtered.length ? filtered.map((entry) => `
-    <tr>
-      <td><div class="date-main">${escapeHtml(prettyDate(entry.hearing_date))}</div><div class="date-sub">${escapeHtml(prettyTime(entry.hearing_time))}</div></td>
-      <td><div class="client-main">${escapeHtml(entry.client_name)}</div><div class="client-sub">${escapeHtml(entry.case_title)}</div></td>
-      <td class="court-cell">${escapeHtml(entry.court_name)}</td>
-      <td><span class="status-pill status-${entry.status.toLowerCase()}">${escapeHtml(entry.status)}</span></td>
-      <td><div class="row-actions"><button class="icon-button" data-edit="${entry.id}" aria-label="Edit hearing">Edit</button><button class="icon-button delete" data-delete="${entry.id}" aria-label="Delete hearing">Delete</button></div></td>
-    </tr>`).join('') : '<tr><td colspan="5" class="empty-state">No hearings found.</td></tr>';
-  $('#resultCount').textContent = `${filtered.length} ${filtered.length === 1 ? 'hearing' : 'hearings'}`;
+  const court = $('#courtFilter').value;
+  const start = $('#startDate').value;
+  const end = $('#endDate').value;
+  const sort = $('#sortOrder').value;
+  const exactDate = start && start === end ? start : '';
+  const activeFilters = [
+    ['searchInput', query ? 'Search: ' + query : ''],
+    ['statusFilter', status],
+    ['courtFilter', court],
+    ['exactDate', exactDate ? prettyDate(exactDate) : ''],
+    ['startDate', start && !exactDate ? 'From ' + prettyDate(start) : ''],
+    ['endDate', end && !exactDate ? 'Through ' + prettyDate(end) : '']
+  ].filter(([, label]) => label);
+  renderFilters(activeFilters);
+  const dateError = start && end && start > end ? 'Choose an end date on or after the start date.' : '';
+  showError('#dateError', dateError);
+  $('#endDate').setAttribute('aria-invalid', String(Boolean(dateError)));
 
-  const today = localDate(new Date());
-  const upcoming = entries.filter((entry) => entry.status === 'Upcoming' && entry.hearing_date >= today);
-  $('#upcomingCount').textContent = upcoming.length;
-  $('#completedCount').textContent = entries.filter((entry) => entry.status === 'Completed').length;
-  const weekEndDate = new Date(); weekEndDate.setDate(weekEndDate.getDate()+7);
-  const clients = new Set(upcoming.filter((entry) => entry.hearing_date <= localDate(weekEndDate)).map((entry) => entry.client_name));
-  $('#weekCount').textContent = clients.size;
-  $('#nextHearings').innerHTML = upcoming.length ? upcoming.slice(0,4).map((entry) => `
-    <div class="next-item"><div class="next-date">${escapeHtml(prettyDate(entry.hearing_date))} &middot; ${escapeHtml(prettyTime(entry.hearing_time))}</div><div class="next-client">${escapeHtml(entry.client_name)}</div><div class="next-case">${escapeHtml(entry.case_title)} &middot; ${escapeHtml(entry.court_name)}</div></div>`).join('') : '<div class="next-empty">No upcoming hearings yet.</div>';
+  const tbody = $('#entriesBody');
+  $('#pagination').hidden = true;
+  $('#dailyDocket').hidden = true;
+  $('#registerTable').hidden = calendarVisible;
+  $('#hearingCalendar').hidden = !calendarVisible || loadState !== 'ready';
+  $('.results-bar').hidden = calendarVisible && loadState === 'ready';
+  if (loadState !== 'ready') {
+    tbody.replaceChildren();
+    $('#resultCount').textContent = loadState === 'loading' ? 'Loading hearings…' : 'Hearings unavailable';
+    if (loadState === 'loading') showRegisterMessage('Loading the diary', 'Fetching hearing records from MySQL.');
+    return;
+  }
+
+  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const matchesTextAndCourt = entries.filter((entry) =>
+    (!status || entry.status === status) &&
+    (!court || entry.court_name === court) &&
+    words.every((word) => entry.searchText.includes(word))
+  );
+  const matches = dateError ? [] : matchesTextAndCourt.filter((entry) =>
+    (!start || entry.hearing_date >= start) &&
+    (!end || entry.hearing_date <= end)
+  );
+
+  if (calendarVisible) {
+    calendar.render(matchesTextAndCourt, exactDate);
+    showRegisterMessage();
+    $('#filterExplanation').textContent = 'The calendar counts the loaded hearings that match search, status, and court. Choose a date to see its docket.';
+    return;
+  }
+
+  if (sort === 'desc') matches.sort((a, b) => compareDates(b, a));
+  if (sort === 'client') matches.sort((a, b) => a.client_name.localeCompare(b.client_name) || compareDates(a, b));
+  const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+  page = Math.min(page, pages);
+  const first = (page - 1) * PAGE_SIZE;
+  const visible = matches.slice(first, first + PAGE_SIZE);
+  tbody.innerHTML = visible.map((entry) => `
+    <tr role="row">
+      <td role="cell" class="hearing-when"><span class="row-main">${escapeHtml(prettyDate(entry.hearing_date))}</span><span class="row-sub">${escapeHtml(prettyTime(entry.hearing_time))}</span></td>
+      <td role="cell" class="hearing-case"><span class="row-main">${escapeHtml(entry.case_title)}</span><span class="row-sub">${escapeHtml(entry.case_number ? entry.client_name + ' · ' + entry.case_number : entry.client_name)}</span></td>
+      <td role="cell" class="hearing-court">${escapeHtml(entry.court_name)}</td>
+      <td role="cell" class="hearing-status">${statusPill(entry.status)}</td>
+      <td role="cell" class="hearing-action"><button class="view-button" data-view="${escapeHtml(entry.id)}" aria-label="View ${escapeHtml(entry.case_title)}">View</button></td>
+    </tr>`).join('');
+
+  $('#resultCount').textContent = dateError
+    ? 'Check the date range'
+    : `${number.format(matches.length)} of ${number.format(entries.length)} hearings`;
+  $('#filterExplanation').textContent = dateError
+    ? 'Correct the date range to see matching hearings.'
+    : `${number.format(matches.length)} of ${number.format(entries.length)} loaded hearings match. Search, filters, sorting, and paging run in this browser.`;
+
+  if (exactDate) {
+    docketMatches = [...matches].sort(compareDates);
+    $('#docketDate').textContent = prettyDate(exactDate) + ' docket';
+    $('#dailyDocket').hidden = false;
+    $('#printDocket').disabled = !matches.length;
+  }
+
+  if (dateError) showRegisterMessage('The date range needs a correction', dateError, 'Clear filters');
+  else if (!entries.length) showRegisterMessage('Your diary is empty', 'Add your first hearing to start the case register.', 'Add hearing');
+  else if (!matches.length) showRegisterMessage('No matching hearings', 'Try a different search or remove a filter.', 'Clear filters');
+  else showRegisterMessage();
+
+  $('#pagination').hidden = pages <= 1;
+  $('#pageLabel').textContent = `${number.format(first + 1)}–${number.format(first + visible.length)} of ${number.format(matches.length)} matches`;
+  $('#previousPage').disabled = page === 1;
+  $('#nextPage').disabled = page === pages;
 }
+
+function setCalendarVisible(visible) {
+  calendarVisible = visible;
+  $('#showCalendar').setAttribute('aria-pressed', String(visible));
+  $('#showRegister').setAttribute('aria-pressed', String(!visible));
+  render();
+}
+
+function printDailyDocket() {
+  const title = escapeHtml($('#docketDate').textContent);
+  const lawyer = escapeHtml(currentLawyer.name);
+  const rows = docketMatches.map((entry) => `<tr>
+    <td>${escapeHtml(prettyTime(entry.hearing_time))}</td>
+    <td>${escapeHtml(entry.case_title)}${entry.case_number ? '<br>' + escapeHtml(entry.case_number) : ''}</td>
+    <td>${escapeHtml(entry.client_name)}</td><td>${escapeHtml(entry.court_name)}</td><td>${escapeHtml(entry.status)}</td></tr>`
+  ).join('');
+  const sheet = $('#printSheet');
+  sheet.innerHTML = `<h1>${title}</h1><p>${lawyer} · ${docketMatches.length} ${docketMatches.length === 1 ? 'hearing' : 'hearings'} from Lawyer’s Diary</p>
+    <table><thead><tr><th scope="col">Time</th><th scope="col">Case</th><th scope="col">Client</th><th scope="col">Court</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table>`;
+  document.body.classList.add('printing-docket');
+  sheet.hidden = false;
+  window.print();
+}
+
+window.addEventListener('afterprint', () => {
+  document.body.classList.remove('printing-docket');
+  $('#printSheet').hidden = true;
+  $('#printSheet').replaceChildren();
+});
+
+function renderSummary() {
+  const counts = {Upcoming: 0, Completed: 0, Adjourned: 0};
+  for (const entry of entries) counts[entry.status]++;
+  const totals = {totalCount: entries.length, upcomingCount: counts.Upcoming, completedCount: counts.Completed, adjournedCount: counts.Adjourned};
+  for (const [id, total] of Object.entries(totals)) {
+    $('#' + id).textContent = loadState === 'ready' ? number.format(total) : '–';
+  }
+
+  const upcoming = entries
+    .filter((entry) => entry.status === 'Upcoming' && entry.hearing_date >= dateKey(new Date()))
+    .slice(0, 3);
+  const agendaMessages = {ready: 'No upcoming hearings scheduled.', loading: 'Loading upcoming hearings…', error: 'Upcoming hearings are unavailable.'};
+  $('#nextHearings').innerHTML = upcoming.length ? upcoming.map((entry) => {
+    const date = hearingDate(entry.hearing_date);
+    return `<li><button class="agenda-item" data-view="${escapeHtml(entry.id)}">
+      <span class="date-tile" aria-label="${escapeHtml(prettyDate(entry.hearing_date))}"><strong>${date.getDate()}</strong><small>${escapeHtml(shortMonth.format(date))}</small></span>
+      <span><span class="agenda-case">${escapeHtml(entry.case_title)}</span><span class="agenda-meta">${escapeHtml(prettyTime(entry.hearing_time))} · ${escapeHtml(entry.court_name)}</span></span>
+    </button></li>`;
+  }).join('') : '<li class="agenda-list-empty">' + agendaMessages[loadState] + '</li>';
+  $('#loadedCount').textContent = {
+    ready: number.format(entries.length) + ' hearing records loaded in one response.',
+    loading: 'Requesting the active diary…',
+    error: 'The hearing records could not be loaded.'
+  }[loadState];
+  $('#connectionStatus').textContent = {
+    ready: activeDiaryIsDemo ? '' : 'MySQL records loaded',
+    loading: 'Loading records',
+    error: 'Database records unavailable'
+  }[loadState];
+  if (loadState !== 'ready') $('#filterExplanation').textContent = 'Filters use the records returned by the API.';
+}
+
+function renderCourts() {
+  const field = $('#courtFilter');
+  const selected = field.value;
+  const courts = [...new Set(entries.map((entry) => entry.court_name))].sort((a, b) => a.localeCompare(b));
+  field.replaceChildren(new Option('All courts', ''), ...courts.map((court) => new Option(court, court)));
+  field.value = courts.includes(selected) ? selected : '';
+}
+
 async function loadEntries() {
-  try {
-    const response = await fetch(`${API}?lawyer_id=${encodeURIComponent(currentLawyer.id)}`);
-    const data = await response.json();
-    if (!response.ok) throw Error(data.error || 'Could not load diary.');
-    entries = data.entries;
+  loadRequest?.abort();
+  const controller = new AbortController();
+  loadRequest = controller;
+  if (loadState !== 'ready') {
+    loadState = 'loading';
+    renderSummary();
     render();
-  } catch (error) {
-    $('#entriesBody').innerHTML = `<tr><td colspan="5" class="empty-state">${escapeHtml(error.message || 'Could not load diary.')}</td></tr>`;
-    $('#nextHearings').innerHTML = '<div class="next-empty">Could not load hearings.</div>';
   }
-}
-async function openSelectedDiary(lawyer) {
-  currentLawyer = lawyer;
-  $('#currentLawyerName').textContent = lawyer.name;
-  $('#closedBook').classList.add('opening');
-  await new Promise((resolve) => setTimeout(resolve, 900));
-  $('#landing').hidden = true;
-  $('#workspace').hidden = false;
-  await loadEntries();
-}
-function openModal(entry = null) {
-  const form = $('#entryForm'); form.reset(); form.elements.id.value = '';
-  $('#formError').textContent = '';
-  $('#modalTitle').textContent = entry ? 'Edit hearing' : 'Add hearing';
-  $('#saveButton').textContent = entry ? 'Save changes' : 'Save hearing';
-  if (entry) Object.keys(entry).forEach((key) => { if (form.elements[key]) form.elements[key].value = entry[key] ?? ''; });
-  $('#modalBackdrop').hidden = false;
-  form.elements.client_name.focus();
-}
-function closeModal() { $('#modalBackdrop').hidden = true; }
-function toast(message) { const item = $('#toast'); item.textContent = message; item.classList.add('show'); setTimeout(() => item.classList.remove('show'), 2400); }
 
-const now = new Date();
-$('#todayLabel').textContent = now.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
-$('#dayNumber').textContent = now.getDate();
-$('#monthName').textContent = now.toLocaleDateString(undefined, {month:'long'});
-$('#weekdayName').textContent = now.toLocaleDateString(undefined, {weekday:'long'});
-$('#lawyerNameInput').focus();
-$('#lawyerForm').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const button = $('#openDiaryButton'); const errorBox = $('#lawyerError');
-  errorBox.textContent = ''; button.disabled = true; button.textContent = 'Opening...';
   try {
-    const response = await fetch('api/lawyers.php', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:$('#lawyerNameInput').value.trim()})});
-    const data = await response.json();
-    if (!response.ok) throw Error(data.error || 'Could not open diary.');
-    await openSelectedDiary(data.lawyer);
+    const data = await request(diaryEntriesUrl(), null, controller.signal);
+    if (controller.signal.aborted) return;
+    entries = data.entries.map((entry) => ({
+      ...entry,
+      searchText: [entry.client_name, entry.case_title, entry.case_number, entry.court_name, entry.notes].join(' ').toLocaleLowerCase()
+    }));
+    loadState = 'ready';
   } catch (error) {
-    errorBox.textContent = error.message || 'Could not open diary. Check the database setup.';
-    $('#closedBook').classList.remove('opening');
-    button.innerHTML = 'Open diary <span>&rarr;</span>';
-  } finally { button.disabled = false; }
-});
-$('#changeLawyerBtn').addEventListener('click', () => {
-  currentLawyer = null; entries = [];
-  $('#workspace').hidden = true; $('#landing').hidden = false;
-  $('#closedBook').classList.remove('opening');
-  $('#lawyerNameInput').value = ''; $('#lawyerError').textContent = '';
-  $('#openDiaryButton').innerHTML = 'Open diary <span>&rarr;</span>';
-  $('#lawyerNameInput').focus();
-});
-$('#addEntryBtn').addEventListener('click', () => openModal());
-$('#closeModal').addEventListener('click', closeModal); $('#cancelModal').addEventListener('click', closeModal);
-$('#modalBackdrop').addEventListener('click', (event) => { if (event.target === $('#modalBackdrop')) closeModal(); });
-$('#searchInput').addEventListener('input', render); $('#statusFilter').addEventListener('change', render); $('#dateFilter').addEventListener('change', render);
-$('#clearSearch').addEventListener('click', () => { $('#searchInput').value=''; $('#statusFilter').value=''; $('#dateFilter').value=''; render(); });
-$('#entriesBody').addEventListener('click', async (event) => {
-  const editButton = event.target.closest('[data-edit]'); const deleteButton = event.target.closest('[data-delete]');
-  if (editButton) openModal(entries.find((entry) => entry.id == editButton.dataset.edit));
-  if (deleteButton && confirm('Delete this hearing?')) {
-    const response = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'delete', id:deleteButton.dataset.delete, lawyer_id:currentLawyer.id})});
-    const data = await response.json(); if (!response.ok) return toast(data.error || 'Could not delete hearing.');
-    toast(data.message); loadEntries();
+    if (controller.signal.aborted) return;
+    entries = [];
+    loadState = 'error';
+    showRegisterMessage('Could not load this diary', error.message, 'Try again');
+  }
+  renderCourts();
+  renderSummary();
+  render();
+}
+
+function clearFilters() {
+  for (const id of filters) $('#' + id).value = '';
+  $('#dateFilterMenu').open = false;
+  page = 1;
+  render();
+}
+
+function diaryEntriesUrl() {
+  return activeDiaryIsDemo ? API + '?demo=1' : API;
+}
+
+async function openDiary(values) {
+  if (turningDiary) return;
+  turningDiary = true;
+  const trigger = document.activeElement;
+  const buttons = [$('#openDiaryButton'), $('#openDemoButton')].filter(Boolean);
+  buttons.forEach((button) => { button.disabled = true; });
+  showError('#lawyerError');
+  const pending = request('api/lawyers.php', values).then((data) => ({data}), (error) => ({error}));
+
+  try {
+    await window.playDiaryTurn(true, async () => {
+      const {data, error} = await pending;
+      if (error) throw error;
+      currentLawyer = data.lawyer;
+      activeDiaryIsDemo = Boolean(values.demo);
+      $('#currentLawyerName').textContent = currentLawyer.name;
+      document.dispatchEvent(new Event('diary:opening'));
+      $('#landing').hidden = true;
+      $('#workspace').hidden = false;
+      $('#workspaceHeader').hidden = false;
+      $('#diaryActions').hidden = false;
+      document.body.classList.add('diary-open');
+      $('#skipLink').setAttribute('href', '#workspaceTitle');
+      $('#skipLink').textContent = 'Skip to hearing diary';
+      $('#dataFlow').open = activeDiaryIsDemo;
+      $('#sourceExplanation').textContent = activeDiaryIsDemo
+        ? 'PHP copies the MySQL sample rows into this browser session.'
+        : 'PHP selects MySQL hearing rows for your Google account.';
+      window.scrollTo({top: 0, behavior: 'instant'});
+      loadEntries();
+    });
+    $('#workspaceTitle').focus({preventScroll: true});
+  } catch (error) {
+    showError('#lawyerError', error.message);
+  } finally {
+    turningDiary = false;
+    buttons.forEach((button) => { button.disabled = false; });
+    if (!$('#landing').hidden) trigger?.focus({preventScroll: true});
+  }
+}
+
+function openRecord(event) {
+  const button = event.target.closest('[data-view]');
+  if (!button) return;
+  selectedRecord = entries.find((entry) => String(entry.id) === button.dataset.view);
+  if (!selectedRecord) return;
+  if (!recordDialog.open) recordTrigger = button;
+  $('#recordNumber').textContent = 'Hearing #' + selectedRecord.id;
+  $('#recordTitle').textContent = selectedRecord.case_title;
+  const details = [
+    ['Client', escapeHtml(selectedRecord.client_name)],
+    ['Case number', escapeHtml(selectedRecord.case_number || 'Not recorded')],
+    ['Status', statusPill(selectedRecord.status)],
+    ['Court', escapeHtml(selectedRecord.court_name)],
+    ['Date and time', escapeHtml(prettyDate(selectedRecord.hearing_date) + ' · ' + prettyTime(selectedRecord.hearing_time))]
+  ];
+  $('#recordDetails').innerHTML = details.map(([title, value]) =>
+    '<div><dt>' + title + '</dt><dd>' + value + '</dd></div>'
+  ).join('');
+  $('#recordNotes').textContent = selectedRecord.notes?.trim() || 'No hearing notes.';
+  renderMatterHistory();
+  showError('#recordError');
+  if (recordDialog.open) $('#recordTitle').focus();
+  else recordDialog.showModal();
+}
+
+function renderMatterHistory() {
+  const normalize = (value) => String(value ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  const caseNumber = normalize(selectedRecord.case_number);
+  const court = normalize(selectedRecord.court_name);
+  const client = normalize(selectedRecord.client_name);
+  const title = normalize(selectedRecord.case_title);
+  const sameMatter = entries.filter((entry) => {
+    if (entry.id === selectedRecord.id || normalize(entry.court_name) !== court) return false;
+    const otherNumber = normalize(entry.case_number);
+    if (caseNumber && otherNumber) return caseNumber === otherNumber;
+    return normalize(entry.client_name) === client && normalize(entry.case_title) === title;
+  });
+  $('#matterHistory').hidden = !sameMatter.length;
+  $('#historyList').innerHTML = sameMatter.map((entry) => `<li>
+    <button type="button" class="history-link" data-view="${escapeHtml(entry.id)}">
+      <span>${escapeHtml(prettyDate(entry.hearing_date))} · ${escapeHtml(prettyTime(entry.hearing_time))}</span>${statusPill(entry.status)}
+    </button></li>`).join('');
+}
+
+function openForm(entry = null, nextHearing = false) {
+  form.reset();
+  form.elements.id.value = '';
+  form.elements.hearing_date.value = dateKey(new Date());
+  if (entry) {
+    for (const field of form.elements) {
+      if (field.name && Object.hasOwn(entry, field.name)) field.value = entry[field.name] ?? '';
+    }
+  }
+  if (nextHearing) {
+    form.elements.id.value = '';
+    form.elements.hearing_date.value = '';
+    form.elements.notes.value = '';
+    form.elements.status.value = 'Upcoming';
+  }
+  $('#modalTitle').textContent = nextHearing ? 'Schedule next hearing' : entry ? 'Edit hearing' : 'Add hearing';
+  $('#saveButton').textContent = entry && !nextHearing ? 'Save changes' : 'Save hearing';
+  showError('#formError');
+  entryDialog.showModal();
+  (nextHearing ? form.elements.hearing_date : form.elements.client_name).focus();
+}
+
+function toast(message) {
+  const element = $('#toast');
+  clearTimeout(toastTimer);
+  element.textContent = message;
+  element.classList.add('show');
+  toastTimer = setTimeout(() => {
+    element.classList.remove('show');
+    element.textContent = '';
+  }, 2700);
+}
+
+function setBusy(value) {
+  busy = value;
+  for (const id of ['saveButton', 'cancelModal', 'closeModal', 'deleteRecord', 'editRecord', 'scheduleNext', 'closeRecord']) {
+    $('#' + id).disabled = value;
+  }
+}
+
+$('#todayLabel').textContent = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+}).format(new Date());
+
+$('#openDiaryButton')?.addEventListener('click', () => openDiary({}));
+$('#openDemoButton').addEventListener('click', () => openDiary({demo: true}));
+$('#changeLawyerBtn').addEventListener('click', async () => {
+  if (turningDiary) return;
+  turningDiary = true;
+  try {
+    await window.playDiaryTurn(false, () => {
+      loadRequest?.abort();
+      currentLawyer = null;
+      activeDiaryIsDemo = false;
+      selectedRecord = null;
+      entries = [];
+      loadState = 'loading';
+      clearTimeout(toastTimer);
+      $('#toast').classList.remove('show');
+      $('#toast').textContent = '';
+      $('#workspace').hidden = true;
+      $('#workspaceHeader').hidden = true;
+      $('#diaryActions').hidden = true;
+      $('#landing').hidden = false;
+      document.body.classList.remove('diary-open');
+      $('#skipLink').setAttribute('href', '#sign-in');
+      $('#skipLink').textContent = 'Skip to sign in';
+      $('#sortOrder').value = 'asc';
+      calendar.reset();
+      setCalendarVisible(false);
+      renderCourts();
+      clearFilters();
+      document.dispatchEvent(new Event('diary:closed'));
+    });
+    ($('#openDiaryButton') || $('#googleSignIn') || $('#openDemoButton')).focus({preventScroll: true});
+  } finally {
+    turningDiary = false;
   }
 });
-$('#entryForm').addEventListener('submit', async (event) => {
-  event.preventDefault(); const form = event.currentTarget; const values = Object.fromEntries(new FormData(form));
-  values.action = values.id ? 'update' : 'create'; values.lawyer_id = currentLawyer.id;
-  const button = $('#saveButton'); button.disabled = true;
-  try {
-    const response = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(values)});
-    const data = await response.json(); if (!response.ok) throw Error(data.error || 'Could not save hearing.');
-    closeModal(); toast(data.message); await loadEntries();
-  } catch (error) { $('#formError').textContent = error.message; }
-  finally { button.disabled = false; }
+
+$('#showCalendar').addEventListener('click', () => setCalendarVisible(true));
+$('#showRegister').addEventListener('click', () => setCalendarVisible(false));
+$('#printDocket').addEventListener('click', printDailyDocket);
+for (const id of [...filters, 'sortOrder']) {
+  $('#' + id).addEventListener(id === 'searchInput' ? 'input' : 'change', () => {
+    page = 1;
+    render();
+  });
+}
+const dateMenu = $('#dateFilterMenu');
+dateMenu.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && dateMenu.open) {
+    dateMenu.open = false;
+    dateMenu.querySelector('summary').focus();
+  }
 });
+document.addEventListener('click', (event) => {
+  if (dateMenu.open && !dateMenu.contains(event.target)) dateMenu.open = false;
+});
+$('#activeFilters').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-clear]');
+  if (!button) return;
+  const exactDate = button.dataset.clear === 'exactDate';
+  const field = exactDate ? $('#startDate') : $('#' + button.dataset.clear);
+  if (exactDate) $('#endDate').value = '';
+  field.value = '';
+  page = 1;
+  render();
+  if (field.closest('details')) $('#dateFilterMenu').querySelector('summary').focus();
+  else field.focus();
+});
+$('#clearFilters').addEventListener('click', () => {
+  clearFilters();
+  $('#searchInput').focus();
+});
+$('#messageAction').addEventListener('click', () => {
+  if (loadState === 'error') loadEntries();
+  else if (entries.length || $('#dateError').textContent) {
+    clearFilters();
+    $('#searchInput').focus();
+  } else openForm();
+});
+$('#previousPage').addEventListener('click', () => {
+  page--;
+  render();
+  if ($('#previousPage').disabled) $('#nextPage').focus();
+});
+$('#nextPage').addEventListener('click', () => {
+  page++;
+  render();
+  if ($('#nextPage').disabled) $('#previousPage').focus();
+});
+
+$('#entriesBody').addEventListener('click', openRecord);
+$('#nextHearings').addEventListener('click', openRecord);
+$('#historyList').addEventListener('click', openRecord);
+$('#addEntryBtn').addEventListener('click', () => openForm());
+$('#closeRecord').addEventListener('click', () => recordDialog.close());
+$('#closeModal').addEventListener('click', () => entryDialog.close());
+$('#cancelModal').addEventListener('click', () => entryDialog.close());
+for (const dialog of [recordDialog, entryDialog]) {
+  dialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
+}
+$('#editRecord').addEventListener('click', () => {
+  recordDialog.close();
+  recordTrigger?.focus();
+  openForm(selectedRecord);
+});
+$('#scheduleNext').addEventListener('click', () => {
+  recordDialog.close();
+  recordTrigger?.focus();
+  openForm(selectedRecord, true);
+});
+$('#deleteRecord').addEventListener('click', async () => {
+  if (!confirm('Delete this hearing from the diary?')) return;
+  setBusy(true);
+  try {
+    const data = await request(diaryEntriesUrl(), {action: 'delete', id: selectedRecord.id});
+    recordDialog.close();
+    toast(data.message);
+    await loadEntries();
+    $('#searchInput').focus();
+  } catch (error) {
+    showError('#recordError', error.message);
+  } finally {
+    setBusy(false);
+  }
+});
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (busy) return;
+  const values = Object.fromEntries(new FormData(form));
+  values.action = values.id ? 'update' : 'create';
+  setBusy(true);
+  showError('#formError');
+
+  try {
+    const data = await request(diaryEntriesUrl(), values);
+    entryDialog.close();
+    toast(data.message);
+    await loadEntries();
+    if (!$('#workspace').hidden) (values.id ? $('#searchInput') : $('#addEntryBtn')).focus();
+  } catch (error) {
+    showError('#formError', error.message);
+  } finally {
+    setBusy(false);
+  }
+});
+
+if (document.body.hasAttribute('data-open-after-sign-in')) {
+  $('#sign-in').scrollIntoView({behavior: 'instant'});
+  openDiary({});
+}
