@@ -59,6 +59,21 @@ The Google upgrade leaves all existing hearing rows in place. An account’s fir
 
 3. Open `http://127.0.0.1:8012/` and select **Continue with Google**. For a different host, port or XAMPP path, set `GOOGLE_REDIRECT_URI` in the PHP process environment and register that exact callback URL in Google. Use an HTTPS callback for a deployed site.
 
+## Update the InfinityFree site
+
+1. In the InfinityFree dashboard, select the hosting account for `lawyersdiary.xo.je`. Download a copy of the live files and export the live database in phpMyAdmin.
+2. In phpMyAdmin, select the existing database used by the live site. Import `upgrade_case_numbers.sql`, then `upgrade_google_auth.sql`. For an existing installation these scripts apply to the database currently selected. If the database still predates multiple diaries, apply `upgrade_multi_lawyer.sql` first with its `USE` statement set to the live database name.
+3. Upload `index.php` and the `api/`, `auth/`, and `assets/` folders into the site's `htdocs`. Keep the existing hosted `config.php`, which contains the live database connection. Keep SQL and backup files on your computer.
+4. In Google Auth Platform, add `https://lawyersdiary.xo.je/auth/callback.php` to the web client's authorized redirect URIs. In the hosted `config.php`, add the constants below inside the existing PHP block. Enter the actual client ID and secret only in the host's configuration.
+
+   ```php
+   const GOOGLE_CLIENT_ID = 'YOUR_CLIENT_ID';
+   const GOOGLE_CLIENT_SECRET = 'YOUR_CLIENT_SECRET';
+   const GOOGLE_REDIRECT_URI = 'https://lawyersdiary.xo.je/auth/callback.php';
+   ```
+
+5. Verify the demo and Google sign-in on the HTTPS production URL.
+
 ## Project files
 
 - `index.php` — closed diary cover and hearing dashboard

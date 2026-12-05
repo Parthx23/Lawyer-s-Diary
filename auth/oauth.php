@@ -2,14 +2,17 @@
 declare(strict_types=1);
 
 function googleConfig(): ?array {
-    $id = getenv('GOOGLE_CLIENT_ID');
-    $secret = getenv('GOOGLE_CLIENT_SECRET');
+    require_once __DIR__ . '/../config.php';
+
+    $id = getenv('GOOGLE_CLIENT_ID') ?: (defined('GOOGLE_CLIENT_ID') ? GOOGLE_CLIENT_ID : '');
+    $secret = getenv('GOOGLE_CLIENT_SECRET') ?: (defined('GOOGLE_CLIENT_SECRET') ? GOOGLE_CLIENT_SECRET : '');
+    $callback = getenv('GOOGLE_REDIRECT_URI') ?: (defined('GOOGLE_REDIRECT_URI') ? GOOGLE_REDIRECT_URI : '');
     if (!$id || !$secret) return null;
 
     return [
         'id' => $id,
         'secret' => $secret,
-        'callback' => getenv('GOOGLE_REDIRECT_URI') ?: 'http://127.0.0.1:8012/auth/callback.php',
+        'callback' => $callback ?: 'http://127.0.0.1:8012/auth/callback.php',
     ];
 }
 

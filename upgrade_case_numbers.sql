@@ -1,5 +1,3 @@
-USE lawyers_diary;
-
 SET @case_number_exists = (
     SELECT COUNT(*) FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'diary_entries' AND COLUMN_NAME = 'case_number'
