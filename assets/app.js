@@ -47,10 +47,11 @@ const calendar = new HearingCalendar($('#hearingCalendar'), (day) => {
 });
 
 async function request(url, values, signal) {
+  const multipart = values instanceof FormData;
   const options = values ? {
     method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
-    body: JSON.stringify(values)
+    headers: multipart ? {'X-CSRF-Token': csrfToken} : {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+    body: multipart ? values : JSON.stringify(values)
   } : {signal};
   const response = await fetch(url, options);
   const data = await response.json().catch(() => null);
@@ -111,7 +112,7 @@ function render() {
   if (loadState !== 'ready') {
     tbody.replaceChildren();
     $('#resultCount').textContent = loadState === 'loading' ? 'Loading hearings…' : 'Hearings unavailable';
-    if (loadState === 'loading') showRegisterMessage('Loading the diary', 'Fetching hearing records from MySQL.');
+    if (loadState === 'loading') showRegisterMessage('Loading the diary');
     return;
   }
 
@@ -129,7 +130,6 @@ function render() {
   if (calendarVisible) {
     calendar.render(matchesTextAndCourt, exactDate);
     showRegisterMessage();
-    $('#filterExplanation').textContent = 'The calendar counts the loaded hearings that match search, status, and court. Choose a date to see its docket.';
     return;
   }
 
@@ -151,9 +151,6 @@ function render() {
   $('#resultCount').textContent = dateError
     ? 'Check the date range'
     : `${number.format(matches.length)} of ${number.format(entries.length)} hearings`;
-  $('#filterExplanation').textContent = dateError
-    ? 'Correct the date range to see matching hearings.'
-    : `${number.format(matches.length)} of ${number.format(entries.length)} loaded hearings match. Search, filters, sorting, and paging run in this browser.`;
 
   if (exactDate) {
     docketMatches = [...matches].sort(compareDates);
@@ -221,17 +218,6 @@ function renderSummary() {
       <span><span class="agenda-case">${escapeHtml(entry.case_title)}</span><span class="agenda-meta">${escapeHtml(prettyTime(entry.hearing_time))} · ${escapeHtml(entry.court_name)}</span></span>
     </button></li>`;
   }).join('') : '<li class="agenda-list-empty">' + agendaMessages[loadState] + '</li>';
-  $('#loadedCount').textContent = {
-    ready: number.format(entries.length) + ' hearing records loaded in one response.',
-    loading: 'Requesting the active diary…',
-    error: 'The hearing records could not be loaded.'
-  }[loadState];
-  $('#connectionStatus').textContent = {
-    ready: activeDiaryIsDemo ? '' : 'MySQL records loaded',
-    loading: 'Loading records',
-    error: 'Database records unavailable'
-  }[loadState];
-  if (loadState !== 'ready') $('#filterExplanation').textContent = 'Filters use the records returned by the API.';
 }
 
 function renderCourts() {
@@ -306,10 +292,6 @@ async function openDiary(values) {
       document.body.classList.add('diary-open');
       $('#skipLink').setAttribute('href', '#workspaceTitle');
       $('#skipLink').textContent = 'Skip to hearing diary';
-      $('#dataFlow').open = activeDiaryIsDemo;
-      $('#sourceExplanation').textContent = activeDiaryIsDemo
-        ? 'PHP copies the MySQL sample rows into this browser session.'
-        : 'PHP selects MySQL hearing rows for your Google account.';
       window.scrollTo({top: 0, behavior: 'instant'});
       loadEntries();
     });
@@ -342,6 +324,7 @@ function openRecord(event) {
     '<div><dt>' + title + '</dt><dd>' + value + '</dd></div>'
   ).join('');
   $('#recordNotes').textContent = selectedRecord.notes?.trim() || 'No hearing notes.';
+  window.caseFiles.open(selectedRecord.id, activeDiaryIsDemo);
   renderMatterHistory();
   showError('#recordError');
   if (recordDialog.open) $('#recordTitle').focus();
@@ -384,6 +367,12 @@ function openForm(entry = null, nextHearing = false) {
   }
   $('#modalTitle').textContent = nextHearing ? 'Schedule next hearing' : entry ? 'Edit hearing' : 'Add hearing';
   $('#saveButton').textContent = entry && !nextHearing ? 'Save changes' : 'Save hearing';
+  const editing = Boolean(entry && !nextHearing);
+  $('#hearingAttachment').hidden = editing;
+  $('#hearingFile').disabled = editing || activeDiaryIsDemo;
+  $('#hearingFileHint').textContent = activeDiaryIsDemo
+    ? 'Sign in with Google to attach files.'
+    : 'JPG, PNG, WebP, PDF, or DOCX up to 2 MB.';
   showError('#formError');
   entryDialog.showModal();
   (nextHearing ? form.elements.hearing_date : form.elements.client_name).focus();
@@ -539,17 +528,20 @@ $('#deleteRecord').addEventListener('click', async () => {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (busy) return;
-  const values = Object.fromEntries(new FormData(form));
-  values.action = values.id ? 'update' : 'create';
+  const payload = new FormData(form);
+  const editing = Boolean(payload.get('id'));
+  const file = $('#hearingFile').files[0];
+  payload.set('action', editing ? 'update' : 'create');
+  if (!file) payload.delete('file');
   setBusy(true);
   showError('#formError');
 
   try {
-    const data = await request(diaryEntriesUrl(), values);
+    const data = await request(diaryEntriesUrl(), file ? payload : Object.fromEntries(payload));
     entryDialog.close();
     toast(data.message);
     await loadEntries();
-    if (!$('#workspace').hidden) (values.id ? $('#searchInput') : $('#addEntryBtn')).focus();
+    if (!$('#workspace').hidden) (editing ? $('#searchInput') : $('#addEntryBtn')).focus();
   } catch (error) {
     showError('#formError', error.message);
   } finally {

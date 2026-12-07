@@ -8,18 +8,21 @@
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let context;
   let scroller;
+  function tick(seconds) {
+    scroller?.raf(seconds * 1000);
+  }
 
-  function onPage() {
-    if (landing.hidden || reducedMotion.matches || !gsap || !ScrollTrigger || !Lenis) return;
-    gsap.registerPlugin(ScrollTrigger);
-
-    // Lenis and the collage share GSAP's ticker. Touch scrolling stays native.
-    const lenis = new Lenis({lerp: .105});
-    scroller = lenis;
-    const tick = (seconds) => lenis.raf(seconds * 1000);
-    lenis.on('scroll', ScrollTrigger.update);
+  function startScrolling() {
+    if (reducedMotion.matches || !gsap || !Lenis) return;
+    scroller = new Lenis({lerp: .105});
+    if (ScrollTrigger) scroller.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
+  }
+
+  function onPage() {
+    if (landing.hidden || reducedMotion.matches || !gsap || !ScrollTrigger) return;
+    gsap.registerPlugin(ScrollTrigger);
 
     const cutouts = [
       ['.newsprint-top', {xPercent: -44, yPercent: -20, opacity: .4}, .87, 0],
@@ -47,16 +50,11 @@
       }
     }, landing);
 
-    context.add(() => () => {
-      gsap.ticker.remove(tick);
-      lenis.destroy();
-    });
   }
 
   function leavePage() {
     context?.revert();
     context = null;
-    scroller = null;
   }
 
   function jumpTo(event, target, animated) {
@@ -77,16 +75,25 @@
     if (!landing.hidden) jumpTo(event, chapter, false);
   });
 
-  document.addEventListener('diary:opening', leavePage);
+  document.addEventListener('diary:opening', () => {
+    leavePage();
+    scroller?.scrollTo(0, {immediate: true});
+  });
   document.addEventListener('diary:closed', () => {
     onPage();
     ScrollTrigger?.refresh();
-    chapter.scrollIntoView({behavior: 'instant'});
     scroller?.resize();
+    if (scroller) scroller.scrollTo(chapter, {immediate: true});
+    else chapter.scrollIntoView({behavior: 'instant'});
   });
   reducedMotion.addEventListener('change', () => {
     leavePage();
+    gsap?.ticker.remove(tick);
+    scroller?.destroy();
+    scroller = null;
+    startScrolling();
     onPage();
   });
+  startScrolling();
   onPage();
 })();

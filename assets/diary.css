@@ -186,7 +186,6 @@
 }
 .calendar-day:focus-visible { outline-offset: -3px; }
 .calendar-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.calendar-hint { color: var(--muted); margin-top: 8px; font-size: .8rem; }
 .daily-docket { padding: 8px 22px; background: #f6ece0; border-top: 1px solid var(--rule); }
 .matter-history { border-top: 1px solid var(--rule); margin-top: 15px; padding-top: 12px; }
 .matter-history h3 { font-size: .9rem; }

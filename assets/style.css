@@ -50,7 +50,6 @@ input::placeholder { color: #626b63; }
 .workspace { padding-top: 28px; }
 .hero { isolation: isolate; position: relative; overflow: hidden; padding: clamp(23px, 3.3vw, 45px); display: flex; justify-content: space-between; align-items: end; gap: 16px; background: #eee3cf; border: 1px solid #ded4bf; border-radius: 10px; }
 .hero h1 { font-size: clamp(2.7rem, 5.4vw, 5rem); letter-spacing: -.055em; margin-block: 5px 7px; }
-.hero-content > p:last-child { color: #414b3c; font-size: 1rem; }
 .add-button { padding-inline: 17px; box-shadow: 0 3px 10px #172c2628; }
 .add-button span { font-size: 1.3rem; line-height: 1; }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; margin-block: 16px 24px; }
@@ -63,7 +62,6 @@ input::placeholder { color: #626b63; }
 .panel { background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; min-width: 0; }
 .register-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 22px 22px 15px; }
 .register h2 { font-size: clamp(1.65rem, 3vw, 2.15rem); letter-spacing: -.03em; }
-.register-head p, .agenda > p { color: var(--muted); margin-top: 5px; font-size: .83rem; }
 .filters { display: grid; grid-template-columns: minmax(155px, 1.75fr) minmax(102px, .96fr) minmax(100px, 1fr) auto; align-items: end; gap: 8px; padding: 0 22px 12px; }
 .date-filter { position: relative; }
 .date-filter > summary { display: flex; align-items: center; gap: 8px; list-style: none; white-space: nowrap; border: 1px solid #cbc8bc; border-radius: 6px; padding: 8px 10px; min-height: 42px; font-size: .82rem; font-weight: 700; }
@@ -102,7 +100,6 @@ tbody tr:hover { background: #f7f4ec; }
 .pagination { display: flex; justify-content: space-between; align-items: center; padding: 8px 22px; font-size: .8rem; color: var(--muted); }
 .pagination > div { display: flex; gap: 6px; }
 .pagination button { min-height: 36px; min-width: 40px; padding: 4px 8px; }
-.rail { display: grid; gap: 14px; }
 .agenda { padding: 21px 17px 10px; }
 .agenda h2 { font-size: 1.48rem; letter-spacing: -.025em; }
 .agenda-list { list-style: none; margin: 14px 0 0; padding: 0; }
@@ -116,12 +113,6 @@ tbody tr:hover { background: #f7f4ec; }
 .agenda-case, .agenda-meta { display: block; overflow-wrap: anywhere; }
 .agenda-case { font-weight: 700; font-size: .84rem; }
 .agenda-meta { font-size: .75rem; color: var(--muted); margin-top: 2px; }
-.data-flow { background: #edeadd; }
-.data-flow summary { padding: 13px 16px; font-weight: 700; color: var(--ink); }
-.data-flow ol { margin: 0 16px 15px; padding: 0 0 0 18px; font-size: .79rem; }
-.data-flow li { margin-top: 8px; padding-left: 3px; }
-.data-flow li span { display: block; color: var(--muted); }
-.footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 18px; padding-block: 17px 22px; color: var(--muted); font-size: .77rem; }
 dialog { width: min(560px, calc(100% - 28px)); max-height: calc(100% - 28px); padding: 24px; background: var(--paper); color: var(--text); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 18px 60px #1c29254d; }
 dialog::backdrop { background: #14251f99; }
 dialog h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); overflow-wrap: anywhere; }
@@ -145,7 +136,6 @@ dialog h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); overflow-wrap: anywhere; }
 .toast.show { opacity: 1; transform: translateY(0); }
 @media (max-width: 1000px) {
   .workspace-grid { grid-template-columns: minmax(0, 1fr); }
-  .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
 @media (max-width: 650px) {
   .masthead-inner { min-height: 59px; }
@@ -159,7 +149,6 @@ dialog h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); overflow-wrap: anywhere; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 14px; }
   .metric:nth-child(3) { border-left: 0; }
   .metric:nth-child(n+3) { border-top: 1px solid var(--rule); }
-  .rail { grid-template-columns: minmax(0, 1fr); }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
   .search-field { grid-column: 1 / -1; }
   .date-filter { grid-column: 1 / -1; }

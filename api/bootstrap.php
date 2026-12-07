@@ -12,10 +12,14 @@ function respond(array $data, int $status = 200): never {
     exit;
 }
 
-function readJsonPost(): array {
+function requireCsrf(): void {
     if (!csrfMatches($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
         respond(['error' => 'This request has expired. Refresh the diary and try again.'], 403);
     }
+}
+
+function readJsonPost(): array {
+    requireCsrf();
     $input = json_decode(file_get_contents('php://input'), true);
     if (!is_array($input)) respond(['error' => 'The request must contain a JSON object.'], 400);
     return $input;

@@ -31,6 +31,18 @@ CREATE TABLE IF NOT EXISTS diary_entries (
     CONSTRAINT fk_diary_entries_lawyer FOREIGN KEY (lawyer_id) REFERENCES lawyers(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS case_files (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    hearing_id INT NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    media_type VARCHAR(100) NOT NULL,
+    size_bytes INT UNSIGNED NOT NULL,
+    contents MEDIUMBLOB NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_case_files_hearing (hearing_id, id),
+    CONSTRAINT fk_case_files_hearing FOREIGN KEY (hearing_id) REFERENCES diary_entries(id) ON DELETE RESTRICT
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
 INSERT INTO diary_entries (lawyer_id, client_name, case_title, court_name, hearing_date, hearing_time, status, notes) VALUES
 (@default_lawyer_id, 'Aarav Mehta', 'Mehta vs Sharma', 'City Civil Court - Court 4', DATE_ADD(CURDATE(), INTERVAL 1 DAY), '10:30:00', 'Upcoming', 'Bring the signed property documents.'),
 (@default_lawyer_id, 'Nisha Kapoor', 'Kapoor tenancy petition', 'District Court - Court 2', DATE_ADD(CURDATE(), INTERVAL 3 DAY), '12:00:00', 'Upcoming', 'Review the latest rent receipts.'),

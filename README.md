@@ -13,12 +13,13 @@ A small PHP and MySQL project for keeping court hearings in a diary. Google sign
 - View hearing notes and the next three scheduled hearings
 - Browse a monthly hearing calendar and print a selected day’s docket
 - Search by case number, view other hearings in the matter, and schedule its next date
+- Attach, download, and remove private JPG, PNG, WebP, PDF, and Word (.docx) files up to 2 MB per file
 - Open a demo diary with 12 sample records from MySQL and make edits in the current browser session
 - Prepared MySQL queries with PDO
 
 ## Technology
 
-PHP 8.1+, MySQL or MariaDB, HTML5, CSS3, and JavaScript Fetch API (Ajax).
+PHP 8.1+, MySQL or MariaDB, HTML5, CSS3, Fetch API, GSAP, and Lenis. File uploads use PHP Fileinfo, and Word documents also use the PHP ZIP extension. In XAMPP, enable `extension=zip` in `php.ini` and restart the server if needed.
 
 ## Run with XAMPP
 
@@ -39,6 +40,7 @@ To keep existing diary entries, do this once:
 3. Import `upgrade_multi_lawyer.sql` once if the database predates the `lawyers` table.
 4. Import `upgrade_case_numbers.sql` if the database predates case numbers.
 5. Import `upgrade_google_auth.sql`.
+6. Import `upgrade_case_files.sql` to add attachment storage.
 
 `config.php` currently uses port `3307`. Set `DB_PORT` to the port shown for MySQL in your XAMPP Control Panel and keep the database credentials that work on your computer.
 
@@ -62,7 +64,7 @@ The Google upgrade leaves all existing hearing rows in place. An account’s fir
 ## Update the InfinityFree site
 
 1. In the InfinityFree dashboard, select the hosting account for `lawyersdiary.xo.je`. Download a copy of the live files and export the live database in phpMyAdmin.
-2. In phpMyAdmin, select the existing database used by the live site. Import `upgrade_case_numbers.sql`, then `upgrade_google_auth.sql`. For an existing installation these scripts apply to the database currently selected. If the database still predates multiple diaries, apply `upgrade_multi_lawyer.sql` first with its `USE` statement set to the live database name.
+2. In phpMyAdmin, select the existing database used by the live site. Apply any missing upgrades in order with `upgrade_case_numbers.sql`, `upgrade_google_auth.sql`, and `upgrade_case_files.sql`. These scripts apply to the database currently selected. If the database still predates multiple diaries, apply `upgrade_multi_lawyer.sql` first with its `USE` statement set to the live database name.
 3. Upload `index.php` and the `api/`, `auth/`, and `assets/` folders into the site's `htdocs`. Keep the existing hosted `config.php`, which contains the live database connection. Keep SQL and backup files on your computer.
 4. In Google Auth Platform, add `https://lawyersdiary.xo.je/auth/callback.php` to the web client's authorized redirect URIs. In the hosted `config.php`, add the constants below inside the existing PHP block. Enter the actual client ID and secret only in the host's configuration.
 
@@ -72,7 +74,7 @@ The Google upgrade leaves all existing hearing rows in place. An account’s fir
    const GOOGLE_REDIRECT_URI = 'https://lawyersdiary.xo.je/auth/callback.php';
    ```
 
-5. Verify the demo and Google sign-in on the HTTPS production URL.
+5. Verify the demo and Google sign-in on the HTTPS production URL. In a signed-in diary, open a hearing and use **Case files** to upload and download a sample file.
 
 ## Project files
 
@@ -83,18 +85,20 @@ The Google upgrade leaves all existing hearing rows in place. An account’s fir
 - `auth/` — Google sign-in, callback and sign-out
 - `api/lawyers.php` — open the signed-in diary or initialize the session’s demo
 - `api/entries.php` — list and change entries in the authorized diary
+- `api/case-files.php` — list, upload, download, and remove attachments in the authorized diary
 - `assets/app.js` — page animation, Ajax, form, search, and filters
 - `assets/style.css` — diary look and responsive layout
 
 ## Database design
 
-There are three tables:
+There are four tables:
 
 - `lawyers`: one row for each diary.
 - `google_accounts`: maps a stable Google account ID to a diary.
 - `diary_entries`: hearing details, linked to a lawyer by `lawyer_id`.
+- `case_files`: attachment metadata and file contents, linked to the hearing where they were added.
 
-The server reads the authorized diary’s ID from its PHP session and scopes private hearing requests to that ID.
+The server reads the authorized diary’s ID from its PHP session and scopes private hearing and file requests to that ID. Open a hearing to find **Case files**. The panel includes attachments shared across related hearings in the diary. To delete a hearing, first remove any files attached directly to it.
 
 ## How it works
 
@@ -102,7 +106,7 @@ The server reads the authorized diary’s ID from its PHP session and scopes pri
 2. PHP verifies the Google callback and starts a session for the associated diary.
 3. `api/entries.php` loads that lawyer's hearing rows from MySQL and returns them as JSON.
 4. The browser keeps those rows in memory. Each row must pass every selected filter. Search is case-insensitive and each word must appear in the client, case, case number, court, or notes. The date range includes both endpoints.
-5. JavaScript sorts the matches and displays up to six per page. The match count and **How filtering works** panel update as you change filters.
+5. JavaScript sorts the matches and displays up to six per page. The match count updates as you change filters.
 6. Add, edit, or delete actions send JSON with Fetch. PHP saves private hearings to MySQL and demo edits to the current session, then the browser fetches the updated diary.
 
 ## Presentation walkthrough
@@ -110,7 +114,7 @@ The server reads the authorized diary’s ID from its PHP session and scopes pri
 1. Scroll through the courtroom collage to **Sign in, Your Honor**, then click **Open demo diary**. The app copies 12 sample hearings from MySQL into the browser’s session.
 2. Search for **Mehta** to show 3 of 12 hearings. Select **Upcoming** to narrow that to 1 of 12, then select **City Civil Court**. The active filters are visible above the table and can be removed individually.
 3. Open the matching record to show its hearing date and notes. Try searching for **survey report** to demonstrate that the search also checks notes.
-4. Expand **How filtering works** if it is collapsed. MySQL selects the active lawyer's records, PHP returns them in one JSON response, and the browser applies the filters without another database request.
+4. Change the search and watch the match count update. MySQL selects the active lawyer's records, PHP returns them in one JSON response, and the browser applies the filters without another database request.
 5. Clear the filters, add a hearing, and reopen the demo diary in the same browser session to see the new record.
 6. Open **Calendar** and choose a date with a hearing count. Show the daily docket and **Print docket**, then open a hearing in case **CS 104/2026** to show the matter history and **Schedule next hearing**.
 

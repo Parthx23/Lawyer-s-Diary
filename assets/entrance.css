@@ -194,10 +194,8 @@ body:not(.diary-open) { background: var(--cover-dark); }
   background: repeating-linear-gradient(#f8eee000 0 25px, #ddcbbb80 26px, #f8eee000 27px), #f8eee0;
   box-shadow: 2px 3px #e0d0c1, 3px 5px #f8f0e2;
 }
-.diary-open .hero-content > p:last-child { color: #564344; }
 .diary-open .register { border-left: 3px solid #aa7971; }
 .diary-open th { color: #503e3d; background: #eee1d6; }
-.diary-open .data-flow { background: #efe2d5; }
 .diary-open .record-details div { border-color: #dfccba; }
 .diary-open .eyebrow { color: #7b4139; }
 
@@ -223,7 +221,6 @@ body:not(.diary-open) { background: var(--cover-dark); }
   .diary-open .hero { flex-direction: row; flex-wrap: wrap; align-items: end; gap: 8px; padding: 14px 12px; }
   .diary-open .hero-content { flex: 1 1 140px; }
   .diary-open .hero h1 { font-size: clamp(1.85rem, 8vw, 2.55rem); margin-bottom: 0; }
-  .diary-open .hero-content > p:last-child, .diary-open .register-head p { display: none; }
   .diary-open .add-button { min-height: 39px; padding-inline: 9px; font-size: .78rem; }
   .diary-open .metric { padding-block: 8px; }
   .diary-open .register-head { padding-top: 15px; padding-bottom: 12px; }

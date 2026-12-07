@@ -1,11 +1,13 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/case-file-storage.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 if (!in_array($method, ['GET', 'POST'], true)) respond(['error' => 'Method not allowed.'], 405);
 $demo = ($_GET['demo'] ?? '') === '1';
 $lawyerId = $_SESSION['lawyer']['id'] ?? null;
+$multipart = $method === 'POST' && str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data;');
 if ($demo ? !isset($_SESSION['demo_entries']) : !$lawyerId) {
     respond(['error' => $demo ? 'Open the demo diary first.' : 'Sign in with Google to access your diary.'], 401);
 }
@@ -24,9 +26,15 @@ try {
         respond(['entries' => $statement->fetchAll()]);
     }
 
-    $input = readJsonPost();
+    if ($multipart) {
+        requireCsrf();
+        if ($demo) respond(['error' => 'Sign in with Google to attach case files.'], 403);
+        if (empty($_POST) && empty($_FILES)) respond(['error' => 'Choose a file up to 2 MB.'], 413);
+    }
+    $input = $multipart ? $_POST : readJsonPost();
     $action = $input['action'] ?? '';
     if (!in_array($action, ['create', 'update', 'delete'], true)) respond(['error' => 'Invalid hearing action.'], 422);
+    if ($multipart && $action !== 'create') respond(['error' => 'Attach files to existing hearings from Case files.'], 422);
 
     $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($action !== 'create' && !$id) respond(['error' => 'Choose a valid hearing.'], 422);
@@ -97,12 +105,28 @@ try {
             if (!$check->fetchColumn()) respond(['error' => 'Hearing not found.'], 404);
         }
     } else {
+        $upload = $multipart ? validatedCaseFile($_FILES['file'] ?? null) : null;
+        if ($upload !== null) $pdo->beginTransaction();
         $entry['case_number'] ??= '';
         $statement = $pdo->prepare('INSERT INTO diary_entries (client_name, case_title, court_name, hearing_date, hearing_time, status, notes, case_number, lawyer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $statement->execute([...array_values($entry), $lawyerId]);
+        if ($upload !== null) {
+            if (!storeCaseFile($pdo, $lawyerId, (int)$pdo->lastInsertId(), $upload)) {
+                throw new RuntimeException('Could not attach the file to the new hearing.');
+            }
+            $pdo->commit();
+            respond(['message' => 'Hearing saved with its attachment.']);
+        }
     }
     respond(['message' => $action === 'create' ? 'Hearing added.' : 'Hearing updated.']);
 } catch (Throwable $error) {
+    if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
+    if ($multipart && $error instanceof PDOException && $error->getCode() === '42S02') {
+        respond(['error' => 'Case file storage needs the upgrade_case_files.sql database migration.'], 503);
+    }
+    if ($error instanceof PDOException && (int)($error->errorInfo[1] ?? 0) === 1451) {
+        respond(['error' => 'Remove the files attached to this hearing before deleting it.'], 409);
+    }
     if ($error instanceof PDOException && $error->getCode() === '42S22') {
         respond(['error' => 'Update the diary database by importing upgrade_case_numbers.sql.'], 500);
     }
