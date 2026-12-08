@@ -71,8 +71,9 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
 }
 .postcard-plate, .postcard-assemblage { position: absolute; inset: 0; width: 100%; height: 100%; }
 .postcard-plate { z-index: 1; }
+.postcard-plate img { display: block; width: 100%; height: 100%; }
 .postcard-assemblage { display: none; }
-#landing[data-assembly] .postcard-assemblage { display: block; }
+#landing[data-assembly] .postcard-assemblage { display: block; visibility: hidden; }
 .postcard-piece {
   position: absolute;
   display: block;
@@ -154,6 +155,36 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
   min-height: var(--stage-height);
   overflow: clip;
 }
+.cover-print {
+  position: absolute;
+  z-index: 1;
+  top: 49%;
+  right: max(9%, var(--stage-gutter));
+  width: min(38vw, 69svh, 620px);
+  translate: 0 -50%;
+  rotate: -5deg;
+  isolation: isolate;
+}
+.cover-print::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3% -2% -4% 3%;
+  rotate: 9deg;
+  background: #a98a66 url("collage/paper-grain.webp");
+  box-shadow: 0 5px 16px #210d19a3;
+}
+.cover-print img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 6 / 5;
+  object-fit: cover;
+  object-position: 58% center;
+  border: clamp(7px, .9vw, 15px) solid #e9d8b9;
+  border-bottom-width: clamp(10px, 1.5vw, 22px);
+  box-shadow: 0 2px 5px #1909148a, 0 23px 48px #160b1284;
+}
 .cover-type {
   position: absolute;
   z-index: 2;
@@ -172,6 +203,24 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
   text-shadow: 0 .04em .4em #170b10a6;
 }
 .cover-type em { margin-top: .065em; padding-bottom: .11em; font-weight: inherit; }
+.cover-title-line { position: relative; width: max-content; }
+#coverTitle[data-typing] .cover-title-line { color: transparent; text-shadow: none; }
+.cover-title-typed {
+  position: absolute;
+  inset: 0 auto auto 0;
+  color: var(--scene-ink);
+  text-shadow: 0 .04em .4em #170b10a6;
+  white-space: nowrap;
+}
+.cover-title-typed[data-caret]::after {
+  content: "";
+  position: absolute;
+  top: .07em;
+  left: calc(100% + .09em);
+  width: max(2px, .02em);
+  height: .77em;
+  background: #efbe89;
+}
 .court-session {
   margin-bottom: 15px;
   color: #f2d1ad;
@@ -197,6 +246,12 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
   margin-bottom: -100svh;
   pointer-events: none;
 }
+#landing:not([data-assembly]) .justice-rail {
+  position: absolute;
+  inset: max(570px, 100svh) 0 auto;
+  margin: 0;
+}
+#landing:not([data-assembly]) .justice-media { left: 74.5%; scale: .9; }
 .justice-media {
   position: absolute;
   inset: 2% auto 1% 54%;
@@ -233,10 +288,18 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
   }
   .cover-type { top: 13.5%; max-width: 85%; }
   .cover-type h1 { font-size: clamp(2.75rem, 14.1vw, 6.4rem); }
+  .cover-print {
+    top: 68%;
+    right: 17%;
+    width: min(66vw, 42svh, 350px);
+  }
+  .cover-print img { aspect-ratio: 5 / 4; }
   .court-session { margin-bottom: 12px; font-size: .72rem; }
   .cover-description { margin-top: 9px; }
   .cover-scroll { padding-inline: 10px; border: 1px solid #f3ead855; background: #301419eb; }
   .justice-media { inset: 38% auto 14% 50%; width: 68%; }
+  #landing:not([data-assembly]) .justice-rail { top: max(590px, 100svh); }
+  #landing:not([data-assembly]) .justice-media { top: 5%; left: 74.5%; scale: .7; transform-origin: center top; }
   .sound-toggle { min-height: 40px; padding-inline: 9px; }
 }
 @media (max-height: 580px) and (min-width: 721px) {
@@ -313,7 +376,7 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
 .diary-open .eyebrow { color: #7b4139; }
 
 @media (max-width: 720px) {
-  .entry-chapter { align-content: start; padding-block: max(36svh, 230px) 38px; }
+  .entry-chapter { align-content: start; padding-block: max(32svh, 205px) 76px; }
   .entry-chapter > .shell { width: auto; margin-inline: var(--stage-gutter); }
 }
 @media (max-width: 560px) {

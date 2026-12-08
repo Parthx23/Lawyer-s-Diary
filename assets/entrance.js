@@ -12,6 +12,10 @@
   const orbit = {progress: 0};
   const sound = document.querySelector('#landingSound');
   const audio = document.querySelector('#landingAudio');
+  const title = document.querySelector('#coverTitle');
+  const titleLines = [...title.querySelectorAll('.cover-title-line')];
+  const coverPrint = cover.querySelector('.cover-print img');
+  const pieces = [...landing.querySelectorAll('.postcard-piece')];
   const skipLink = document.querySelector('#skipLink');
   const {gsap, ScrollTrigger, Lenis} = window;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,6 +25,82 @@
   let scroller;
   let drawnFrame = -1;
   let prefetched = false;
+  let typing;
+  let keyAudio;
+  let keySample;
+
+  function loadPostcardPieces() {
+    for (const piece of pieces) {
+      if (!piece.dataset.src) continue;
+      piece.src = piece.dataset.src;
+      delete piece.dataset.src;
+    }
+  }
+
+  function prepareKeys() {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    keyAudio ??= new AudioContext();
+    keyAudio.resume().catch(() => {});
+    if (keySample) return;
+    keySample = keyAudio.createBuffer(1, Math.round(keyAudio.sampleRate * .065), keyAudio.sampleRate);
+    const data = keySample.getChannelData(0);
+    let body = 0;
+    for (let index = 0; index < data.length; index++) {
+      const time = index / keyAudio.sampleRate;
+      const noise = Math.random() * 2 - 1;
+      body += .16 * (noise - body);
+      const downstroke = (body * .62 + noise * .12) * Math.exp(-time * 145);
+      const release = time >= .032 ? body * .3 * Math.exp(-(time - .032) * 195) : 0;
+      data[index] = (downstroke + release) * Math.min(1, time * 1600);
+    }
+  }
+
+  function playKey() {
+    if (audio.paused || document.hidden || keyAudio?.state !== 'running') return;
+    const key = keyAudio.createBufferSource();
+    key.buffer = keySample;
+    key.playbackRate.value = .9 + Math.random() * .2;
+    key.connect(keyAudio.destination);
+    key.start();
+  }
+
+  function finishTyping() {
+    typing?.kill();
+    typing = null;
+    title.querySelectorAll('.cover-title-typed').forEach((line) => line.remove());
+    delete title.dataset.typing;
+  }
+
+  function typeTitle() {
+    if (!gsap || reducedMotion.matches || landing.hidden || cover.getBoundingClientRect().top < -40) return;
+    finishTyping();
+    title.dataset.typing = '';
+    typing = gsap.timeline();
+    let time = .08;
+    let previous;
+    for (const line of titleLines) {
+      const letters = Array.from(line.textContent);
+      const copy = document.createElement('span');
+      copy.className = 'cover-title-typed';
+      copy.setAttribute('aria-hidden', 'true');
+      line.append(copy);
+      const previousLine = previous;
+      letters.forEach((letter, index) => {
+        typing.call(() => {
+          if (index === 0 && previousLine) delete previousLine.dataset.caret;
+          copy.dataset.caret = '';
+          copy.textContent += letter;
+          playKey();
+        }, [], time);
+        time += index % 3 === 0 ? .079 : .061;
+      });
+      previous = copy;
+      time += .16;
+    }
+    titleLines[0].querySelector('.cover-title-typed').dataset.caret = '';
+    typing.call(finishTyping, [], time);
+  }
 
   function showJustice() {
     if (!painter || reducedMotion.matches) return;
@@ -28,7 +108,7 @@
     if (frame === drawnFrame) return;
     const sheetIndex = Math.floor(frame / framesPerSheet);
     const sheet = sheets[sheetIndex];
-    if (!sheet?.naturalWidth) {
+    if (!sheet?.complete || !sheet.naturalWidth) {
       loadSheet(sheetIndex);
       return;
     }
@@ -65,24 +145,26 @@
     gsap.registerPlugin(ScrollTrigger);
     landing.dataset.assembly = '';
     cover.dataset.assembly = '';
+    coverPrint.decode().then(loadPostcardPieces, loadPostcardPieces);
     context = gsap.context(() => {
-      const pieces = [...landing.querySelectorAll('.postcard-piece')];
       orbit.progress = 0;
-      gsap.set('.cover-type', {opacity: 0, y: 28});
-      gsap.set('.postcard-plate', {opacity: .09});
+      gsap.set('.postcard-plate', {opacity: .23});
       gsap.set('.justice-rail', {autoAlpha: 0});
       const assembly = gsap.timeline({
         defaults: {ease: 'power2.out'},
         scrollTrigger: {
           trigger: cover, start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true,
           onUpdate: ({progress}) => {
+            if (progress > .04 && pieces[0].dataset.src) loadPostcardPieces();
+            if (progress > .085 && typing) finishTyping();
             if (progress < .36 || prefetched || !painter) return;
             prefetched = true;
             urls.forEach((_, index) => loadSheet(index));
           }
         }
       });
-      assembly.to('.cover-type', {opacity: 1, y: 0, duration: .09}, .01);
+      assembly.to('.cover-print', {autoAlpha: 0, xPercent: -15, scale: 1.12, rotation: 5, duration: .15}, .035);
+      assembly.set('.postcard-assemblage', {visibility: 'visible'}, .09);
       pieces.forEach((piece, index) => {
         const start = .12 + index * .62 / pieces.length;
         const travel = () => Math.min(innerHeight, 950) * Number(piece.dataset.rise);
@@ -122,6 +204,7 @@
   }
 
   function leavePage() {
+    finishTyping();
     context?.revert();
     context = null;
     delete landing.dataset.assembly;
@@ -145,8 +228,11 @@
   });
   audio.volume = .38;
   sound.addEventListener('click', () => {
-    if (audio.paused) audio.play().catch(() => {});
-    else audio.pause();
+    if (audio.paused) {
+      audio.play().catch(() => {});
+      prepareKeys();
+      typeTitle();
+    } else audio.pause();
   });
   audio.addEventListener('play', () => sound.setAttribute('aria-pressed', 'true'));
   audio.addEventListener('pause', () => sound.setAttribute('aria-pressed', 'false'));
@@ -176,4 +262,5 @@
   });
   startScrolling();
   onPage();
+  typeTitle();
 })();

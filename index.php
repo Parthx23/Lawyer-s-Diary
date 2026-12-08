@@ -93,27 +93,29 @@ function versionedAsset(string $path): string {
             ['corner-card', 0, 592, 186, 144, 17, 0.22, 8],
             ['papers', 967, 564, 341, 172, -15, 0.18, -5],
         ] as [$fragment, $x, $y, $width, $height, $drift, $rise, $tilt]): ?>
-          <img class="postcard-piece" src="<?= versionedAsset('assets/collage/postcard-original-' . $fragment . '.webp') ?>"
-            width="<?= $width ?>" height="<?= $height ?>" alt="" decoding="async"
+          <img class="postcard-piece" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+            data-src="<?= versionedAsset('assets/collage/postcard-original-' . $fragment . '.webp') ?>"
+            width="<?= $width ?>" height="<?= $height ?>" alt="" decoding="async" fetchpriority="low"
             style="--fragment-x: <?= $x / 1308 * 100 ?>%; --fragment-y: <?= $y / 736 * 100 ?>%; --fragment-width: <?= $width / 1308 * 100 ?>%;"
             data-drift="<?= $drift ?>" data-rise="<?= $rise ?>" data-tilt="<?= $tilt ?>">
         <?php endforeach; ?>
       </div>
-      <img class="postcard-plate" src="<?= versionedAsset('assets/collage/postcard-original.webp') ?>" alt="" width="1308" height="736" fetchpriority="high">
+      <picture class="postcard-plate">
+        <source media="(max-width: 720px)" srcset="<?= versionedAsset('assets/collage/postcard-original-mobile.webp') ?>">
+        <img src="<?= versionedAsset('assets/collage/postcard-original.webp') ?>" alt="" width="1308" height="736" fetchpriority="high">
+      </picture>
     </div>
     <div class="landing-shade"></div>
   </div>
   <div class="justice-rail" aria-hidden="true">
     <div class="justice-media">
-      <img src="<?= versionedAsset('assets/collage/justice-tripo-front.webp') ?>" alt="" width="384" height="504" decoding="async">
+      <img src="<?= versionedAsset('assets/collage/justice-tripo-front.webp') ?>" alt="" width="384" height="504" decoding="async" fetchpriority="low">
       <canvas width="384" height="504" data-sheets="<?= implode(' ', array_map(
           static fn (int $sheet): string => versionedAsset('assets/collage/justice-tripo-' . $sheet . '.webp'),
           range(1, 10)
       )) ?>"></canvas>
     </div>
   </div>
-  <button class="cover-link sound-toggle" id="landingSound" type="button" aria-pressed="false"><span aria-hidden="true">&#9834;</span> Sound</button>
-  <audio id="landingAudio" src="<?= versionedAsset('assets/collage/diary-ambience.mp3') ?>" preload="none" loop></audio>
   <section class="court-cover" id="cover" aria-labelledby="coverTitle">
     <div class="court-poster" id="courtPoster" tabindex="-1">
       <div class="cover-top">
@@ -121,9 +123,15 @@ function versionedAsset(string $path): string {
         <a class="cover-link" href="#sign-in"><?= $signedIn ? 'Open diary' : 'Sign in' ?> <span aria-hidden="true">&nearr;</span></a>
       </div>
       <div class="court-scene">
+        <div class="cover-print" aria-hidden="true">
+          <picture>
+            <source media="(max-width: 720px)" srcset="<?= versionedAsset('assets/collage/postcard-original-mobile.webp') ?>">
+            <img src="<?= versionedAsset('assets/collage/postcard-original.webp') ?>" alt="" width="1308" height="736" fetchpriority="high">
+          </picture>
+        </div>
         <div class="cover-type">
           <p class="court-session">Court in session</p>
-          <h1 id="coverTitle">Lawyer’s <em>Diary</em></h1>
+          <h1 id="coverTitle" aria-label="Lawyer’s Diary"><span class="cover-title-line">Lawyer’s</span> <em class="cover-title-line">Diary</em></h1>
           <p class="cover-description">A private register for cases and court hearings.</p>
         </div>
         <a class="cover-scroll" href="#sign-in"><span>Continue to the diary</span><span class="scroll-arrow" aria-hidden="true">&darr;</span></a>
@@ -131,6 +139,8 @@ function versionedAsset(string $path): string {
     </div>
   </section>
 
+  <button class="cover-link sound-toggle" id="landingSound" type="button" aria-pressed="false" title="Enable ambient audio and typing sounds"><span aria-hidden="true">&#9834;</span> Sound</button>
+  <audio id="landingAudio" src="<?= versionedAsset('assets/collage/diary-ambience.mp3') ?>" preload="none" loop></audio>
   <section class="entry-chapter" id="sign-in" aria-labelledby="signInTitle" tabindex="-1">
     <div class="shell">
       <a class="back-cover" href="#cover"><span aria-hidden="true">&uarr;</span> Back to cover</a>
