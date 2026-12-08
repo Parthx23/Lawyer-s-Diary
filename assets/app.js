@@ -5,6 +5,9 @@ const csrfToken = $('meta[name="csrf-token"]').content;
 const form = $('#entryForm');
 const entryDialog = $('#entryDialog');
 const recordDialog = $('#recordDialog');
+const recordViewport = $('.record-viewport');
+const recordSpread = $('.record-spread');
+const pageTurnSound = $('#pageTurnSound');
 const filters = ['searchInput', 'statusFilter', 'courtFilter', 'startDate', 'endDate'];
 const number = new Intl.NumberFormat();
 const fullDate = new Intl.DateTimeFormat(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
@@ -307,10 +310,23 @@ async function openDiary(values) {
 
 function openRecord(event) {
   const button = event.target.closest('[data-view]');
-  if (!button) return;
-  selectedRecord = entries.find((entry) => String(entry.id) === button.dataset.view);
-  if (!selectedRecord) return;
+  if (!button || busy) return;
+  const record = entries.find((entry) => String(entry.id) === button.dataset.view);
+  if (!record) return;
   if (!recordDialog.open) recordTrigger = button;
+  showRecord(record);
+}
+
+function updateRecordNavigation() {
+  const index = entries.indexOf(selectedRecord);
+  $('#recordPosition').textContent = index >= 0 ? `${index + 1} of ${entries.length}` : '';
+  $('#previousRecord').disabled = busy || index <= 0;
+  $('#nextRecord').disabled = busy || index < 0 || index >= entries.length - 1;
+}
+
+function showRecord(record, navigationButton) {
+  selectedRecord = record;
+  updateRecordNavigation();
   $('#recordNumber').textContent = 'Hearing #' + selectedRecord.id;
   $('#recordTitle').textContent = selectedRecord.case_title;
   const details = [
@@ -327,8 +343,67 @@ function openRecord(event) {
   window.caseFiles.open(selectedRecord.id, activeDiaryIsDemo);
   renderMatterHistory();
   showError('#recordError');
-  if (recordDialog.open) $('#recordTitle').focus();
-  else recordDialog.showModal();
+  if (!recordDialog.open) recordDialog.showModal();
+  recordViewport.scrollTop = 0;
+  if (!navigationButton || navigationButton.disabled) {
+    $('#recordTitle').focus({preventScroll: true});
+  }
+}
+
+function recordPageFace(page, side) {
+  const face = page.cloneNode(true);
+  face.classList.add('record-turn-face', side);
+  face.querySelector('#closeRecord')?.remove();
+  for (const element of face.querySelectorAll('[id]')) element.removeAttribute('id');
+  return face;
+}
+
+async function turnRecord(offset, button) {
+  const record = entries[entries.indexOf(selectedRecord) + offset];
+  if (!record || busy || recordSpread.querySelector('.record-turn')) return;
+  pageTurnSound.currentTime = 0;
+  pageTurnSound.play().catch(() => {});
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !recordSpread.animate) {
+    showRecord(record, button);
+    return;
+  }
+
+  const original = selectedRecord;
+  const [left, right] = recordSpread.querySelectorAll('.record-page');
+  const stacked = right.offsetTop > left.offsetTop;
+  const forward = offset > 0;
+  const outgoing = stacked || !forward ? left : right;
+  const incoming = stacked || forward ? left : right;
+  const sheet = document.createElement('div');
+  sheet.className = 'record-turn';
+  sheet.inert = true;
+  sheet.setAttribute('aria-hidden', 'true');
+  sheet.style.left = outgoing.offsetLeft + 'px';
+  sheet.style.width = outgoing.offsetWidth + 'px';
+  sheet.style.height = Math.min(outgoing.offsetHeight, recordViewport.clientHeight) + 'px';
+  sheet.style.transformOrigin = stacked ? 'center' : forward ? 'left center' : 'right center';
+  sheet.append(recordPageFace(outgoing, 'record-turn-front'));
+  recordViewport.scrollTop = 0;
+  recordSpread.append(sheet);
+  const direction = forward ? -1 : 1;
+  const bend = (angle, lift, skew = 0) => `translateZ(${lift}px) rotateY(${angle * direction}deg) skewY(${skew * direction}deg)`;
+  try {
+    await sheet.animate([
+      {transform: bend(0, 1), easing: 'cubic-bezier(.55,.02,.76,.53)'},
+      {transform: bend(90, 19, 2)}
+    ], {duration: 255, fill: 'forwards'}).finished;
+    if (!sheet.isConnected || !recordDialog.open || selectedRecord !== original || busy) return;
+
+    showRecord(record, button);
+    sheet.append(recordPageFace(incoming, 'record-turn-back'));
+    await sheet.animate([
+      {transform: bend(90, 19, 2), easing: 'cubic-bezier(.22,.5,.31,1)'},
+      {transform: bend(182, 2), offset: .8, easing: 'ease-out'},
+      {transform: bend(180, 0)}
+    ], {duration: 330, fill: 'forwards'}).finished;
+  } finally {
+    sheet.remove();
+  }
 }
 
 function renderMatterHistory() {
@@ -394,6 +469,7 @@ function setBusy(value) {
   for (const id of ['saveButton', 'cancelModal', 'closeModal', 'deleteRecord', 'editRecord', 'scheduleNext', 'closeRecord']) {
     $('#' + id).disabled = value;
   }
+  updateRecordNavigation();
 }
 
 $('#todayLabel').textContent = new Intl.DateTimeFormat(undefined, {
@@ -492,6 +568,10 @@ $('#nextPage').addEventListener('click', () => {
 $('#entriesBody').addEventListener('click', openRecord);
 $('#nextHearings').addEventListener('click', openRecord);
 $('#historyList').addEventListener('click', openRecord);
+for (const [id, offset] of [['previousRecord', -1], ['nextRecord', 1]]) {
+  $('#' + id).addEventListener('click', (event) => turnRecord(offset, event.currentTarget));
+}
+recordDialog.addEventListener('close', () => recordSpread.querySelector('.record-turn')?.remove());
 $('#addEntryBtn').addEventListener('click', () => openForm());
 $('#closeRecord').addEventListener('click', () => recordDialog.close());
 $('#closeModal').addEventListener('click', () => entryDialog.close());
