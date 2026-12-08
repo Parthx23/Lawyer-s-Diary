@@ -63,13 +63,14 @@ function versionedAsset(string $path): string {
         <p>The court hearing register</p>
       </div>
       <div class="cover-statue" aria-hidden="true">
-        <img src="<?= versionedAsset('assets/collage/law-statue.webp') ?>" alt="" width="800" height="800" decoding="async">
+        <img src="<?= versionedAsset('assets/collage/lady-justice-cutout.webp') ?>" alt="" width="584" height="1000" decoding="async">
       </div>
       <a class="cover-scroll" href="#sign-in"><span>Scroll to enter</span><span class="scroll-arrow" aria-hidden="true">&darr;</span></a>
     </div>
   </section>
 
   <section class="entry-chapter" id="sign-in" aria-labelledby="signInTitle" tabindex="-1">
+    <div class="entry-backdrop" aria-hidden="true"></div>
     <div class="shell">
       <a class="back-cover" href="#cover"><span aria-hidden="true">&uarr;</span> Back to cover</a>
       <div class="entry-spread">
@@ -117,6 +118,13 @@ function versionedAsset(string $path): string {
       <h1 id="workspaceTitle" tabindex="-1">Hearing diary</h1>
     </div>
     <button class="button primary add-button" id="addEntryBtn" type="button"><span aria-hidden="true">+</span> Add hearing</button>
+  </section>
+
+  <section class="metrics" aria-label="Hearing totals">
+    <div class="metric"><span>All hearings</span><strong id="totalCount">–</strong></div>
+    <div class="metric metric-upcoming"><span>Upcoming</span><strong id="upcomingCount">–</strong></div>
+    <div class="metric metric-completed"><span>Completed</span><strong id="completedCount">–</strong></div>
+    <div class="metric metric-adjourned"><span>Adjourned</span><strong id="adjournedCount">–</strong></div>
   </section>
 
   <div class="workspace-grid">
@@ -191,15 +199,13 @@ function versionedAsset(string $path): string {
     </section>
 
     <aside>
-      <section class="metrics" aria-label="Hearing totals">
-        <div class="metric"><span>All hearings</span><strong id="totalCount">–</strong></div>
-        <div class="metric metric-upcoming"><span>Upcoming</span><strong id="upcomingCount">–</strong></div>
-        <div class="metric metric-adjourned"><span>Adjourned</span><strong id="adjournedCount">–</strong></div>
-        <div class="metric metric-completed"><span>Completed</span><strong id="completedCount">–</strong></div>
-      </section>
       <section class="agenda panel" aria-labelledby="agendaTitle">
         <h2 id="agendaTitle">Next on the docket</h2>
         <ul id="nextHearings" class="agenda-list"></ul>
+      </section>
+      <section class="agenda court-overview panel" id="courtOverview" aria-labelledby="courtOverviewTitle" hidden>
+        <h2 id="courtOverviewTitle">Busiest courts</h2>
+        <ul id="courtOverviewList" class="agenda-list"></ul>
       </section>
     </aside>
   </div>
@@ -308,7 +314,7 @@ function versionedAsset(string $path): string {
 <script src="assets/vendor/ScrollTrigger.min.js" defer></script>
 <script src="assets/vendor/lenis.min.js" defer></script>
 <script src="<?= versionedAsset('assets/entrance.js') ?>" defer></script>
-<script src="assets/folio.js" defer></script>
+<script src="<?= versionedAsset('assets/folio.js') ?>" defer></script>
 <script src="assets/calendar.js" defer></script>
 <script src="<?= versionedAsset('assets/case-files.js') ?>" defer></script>
 <script src="<?= versionedAsset('assets/app.js') ?>" defer></script>

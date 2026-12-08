@@ -20,6 +20,17 @@
 }
 .diary-open .hero h1 { font-size: clamp(2.35rem, 4.6vw, 4.25rem); margin-bottom: 0; }
 .diary-open .hero .eyebrow { font-size: .75rem; letter-spacing: .08em; }
+.diary-open :is(.workspace, .masthead-inner) { width: min(1760px, 100% - clamp(32px, 8vw, 120px)); }
+.diary-open .hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url("collage/hearing-diary-capitol.webp") center 44% / cover no-repeat;
+  opacity: .26;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
 .search-input { display: block; position: relative; }
 .search-input img { position: absolute; inset-inline-start: 10px; top: 50%; translate: 0 -50%; pointer-events: none; }
 .search-input input { padding-inline-start: 40px; }
@@ -35,6 +46,27 @@
 .row-sub, .agenda-meta { font-size: .84rem; }
 .agenda-case { font-size: .94rem; line-height: 1.35; }
 .agenda { padding-block: 20px 10px; }
+.court-overview { margin-top: 14px; }
+.court-overview .agenda-list li { padding: 0; }
+.court-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.court-shortcut:hover span:first-child,
+.court-shortcut[aria-pressed="true"] span:first-child { text-decoration: underline; }
+.court-count { min-width: 26px; padding: 2px 6px; border-radius: 4px; background: #f1e6d4; text-align: center; }
+.court-shortcut[aria-pressed="true"] .court-count { background: var(--forest); color: var(--paper); }
 .view-button { min-height: 40px; }
 .register #entriesBody tr:nth-child(even) { background: #f8f1e7; }
 .register #entriesBody tr:is(:hover, :focus-within) { background: #f2e7db; }
@@ -221,6 +253,7 @@
 }
 
 @media (max-width: 560px) {
+  .diary-open .hero::before { opacity: .22; }
   .diary-open .hero { grid-template-columns: minmax(0, 1fr); }
   .diary-open .hero h1 { font-size: clamp(1.8rem, 7.8vw, 2.3rem); }
   .diary-open .hero .add-button { justify-self: start; }
