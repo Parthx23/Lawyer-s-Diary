@@ -60,8 +60,7 @@
   function revealView(opening) {
     const destination = opening ? workspace : landing;
     const elements = opening
-      ? [header.querySelector('.masthead-inner'), workspace.querySelector('.hero-content'), workspace.querySelector('.add-button'),
-        workspace.querySelector('.metrics'), workspace.querySelector('.workspace-grid')]
+      ? [header.querySelector('.masthead-inner'), workspace.querySelector('.workspace-book')]
       : Array.from(landing.querySelectorAll('.back-cover, .entry-cover-frame, .entry-page'));
     const reveal = gsap.timeline();
     reveal.to(wipe, {xPercent: 101, duration: .47, ease: 'power3.inOut'}, 0);

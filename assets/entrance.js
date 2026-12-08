@@ -1,5 +1,6 @@
 (() => {
   const landing = document.querySelector('#landing');
+  const stage = document.querySelector('#entranceStage');
   const poster = document.querySelector('#courtPoster');
   const chapter = document.querySelector('#sign-in');
   const cover = document.querySelector('#cover');
@@ -24,55 +25,71 @@
     if (landing.hidden || reducedMotion.matches || !gsap || !ScrollTrigger) return;
     gsap.registerPlugin(ScrollTrigger);
 
+    stage.classList.add('entrance-animated');
     const cutouts = [
-      ['.newsprint-top', {xPercent: -44, yPercent: -20, opacity: .4}, .87, 0],
-      ['.law-books', {xPercent: -48, yPercent: 18, opacity: .16, scale: .83}, 1, .1],
-      ['.judge-gavel', {xPercent: 55, yPercent: -20, opacity: .19, scale: .85}, 1, .23],
-      ['.justice-scales', {xPercent: -32, yPercent: 46, opacity: .2, scale: .9}, 1, .37],
-      ['.newsprint-bottom', {xPercent: 47, yPercent: 22, opacity: .38}, .89, .46]
+      ['.newsprint-top', {xPercent: -64, yPercent: -25}, .87, 0],
+      ['.law-books', {xPercent: -64, yPercent: 18}, 1, .04],
+      ['.judge-gavel', {xPercent: 65, yPercent: -20}, 1, .09],
+      ['.justice-scales', {xPercent: -52, yPercent: 46}, 1, .14],
+      ['.newsprint-bottom', {xPercent: 64, yPercent: 22}, .89, .18]
     ];
-
     context = gsap.context(() => {
-      const collage = gsap.timeline({
+      const timeline = gsap.timeline({
         scrollTrigger: {
           trigger: cover,
           start: 'top top',
-          end: () => '+=' + Math.round(poster.offsetHeight * .74),
+          end: 'bottom top',
           pin: poster,
-          scrub: .24,
-          invalidateOnRefresh: true
+          pinSpacing: false,
+          scrub: true
         }
       });
-      for (const [selector, start, opacity, at] of cutouts) {
-        collage.fromTo(selector, start, {
-          xPercent: 0, yPercent: 0, opacity, scale: 1, duration: .48, ease: 'power3.out'
-        }, at);
+      for (const [selector, offset, opacity, start] of cutouts) {
+        timeline.fromTo(selector, {...offset, opacity: 0}, {
+          xPercent: 0, yPercent: 0, opacity, duration: .28, ease: 'power3.out'
+        }, start);
       }
+      timeline
+        .to('.cover-type', {scale: 1.12, duration: .16, ease: 'power2.out'}, .48)
+        .to('.cover-collage', {opacity: .28, scale: 1.04, duration: .23}, .48)
+        .to('.cover-type', {autoAlpha: 0, duration: .12}, .61)
+        .to('.cover-scroll', {autoAlpha: 0, duration: .14}, .53)
+        .fromTo('.cover-statue img', {autoAlpha: 0, y: 24, scale: .87},
+          {autoAlpha: 1, y: 0, scale: 1, duration: .13, ease: 'power2.out'}, .62)
+        .to('.cover-statue img', {rotationY: -180, scale: 1.08, duration: .21, ease: 'power2.inOut'}, .77)
+        .set(poster, {pointerEvents: 'none'}, .87)
+        .to(poster, {autoAlpha: 0, duration: .11}, .87)
+        .set(poster, {autoAlpha: 0}, 1);
+      timeline.scrollTrigger.refresh();
     }, landing);
-
+    scroller?.resize();
   }
 
   function leavePage() {
     context?.revert();
     context = null;
+    stage.classList.remove('entrance-animated');
   }
 
-  function jumpTo(event, target, animated) {
-    event.preventDefault();
-    const destination = target === chapter ? chapter : poster;
-    destination.focus({preventScroll: true});
-    const top = target === cover ? 0 : target.getBoundingClientRect().top + window.scrollY;
-    if (scroller) scroller.scrollTo(Math.ceil(top), {duration: 1.5, immediate: !animated});
+  function jumpTo(target, animated, focus = true) {
+    const toSignIn = target === chapter;
+    const top = target.getBoundingClientRect().top + window.scrollY;
+    const destination = toSignIn ? chapter : poster;
+    if (focus) destination.focus({preventScroll: true});
+    if (scroller) scroller.scrollTo(top, {duration: 1.5, immediate: !animated, force: true});
     else window.scrollTo({top, behavior: animated && !reducedMotion.matches ? 'smooth' : 'instant'});
   }
 
   landing.addEventListener('click', (event) => {
     const link = event.target.closest('a[href="#sign-in"], a[href="#cover"]');
     if (!link) return;
-    jumpTo(event, link.hash === '#cover' ? cover : chapter, true);
+    event.preventDefault();
+    jumpTo(link.hash === '#cover' ? cover : chapter, true);
   });
   skipLink.addEventListener('click', (event) => {
-    if (!landing.hidden) jumpTo(event, chapter, false);
+    if (landing.hidden) return;
+    event.preventDefault();
+    jumpTo(chapter, false);
   });
 
   document.addEventListener('diary:opening', () => {
@@ -83,8 +100,7 @@
     onPage();
     ScrollTrigger?.refresh();
     scroller?.resize();
-    if (scroller) scroller.scrollTo(chapter, {immediate: true});
-    else chapter.scrollIntoView({behavior: 'instant'});
+    jumpTo(chapter, false, false);
   });
   reducedMotion.addEventListener('change', () => {
     leavePage();
@@ -96,4 +112,5 @@
   });
   startScrolling();
   onPage();
+  if (location.hash === '#sign-in') jumpTo(chapter, false, false);
 })();

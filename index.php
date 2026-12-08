@@ -44,6 +44,7 @@ function versionedAsset(string $path): string {
 </header>
 
 <main id="landing">
+  <div class="entrance-stage" id="entranceStage">
   <section class="court-cover" id="cover" aria-labelledby="coverTitle">
     <div class="court-poster" id="courtPoster" tabindex="-1">
       <div class="cover-top">
@@ -60,6 +61,9 @@ function versionedAsset(string $path): string {
       <div class="cover-type">
         <h1 id="coverTitle">Lawyer’s <em>Diary</em></h1>
         <p>The court hearing register</p>
+      </div>
+      <div class="cover-statue" aria-hidden="true">
+        <img src="<?= versionedAsset('assets/collage/law-statue.webp') ?>" alt="" width="800" height="800" decoding="async">
       </div>
       <a class="cover-scroll" href="#sign-in"><span>Scroll to enter</span><span class="scroll-arrow" aria-hidden="true">&darr;</span></a>
     </div>
@@ -103,6 +107,7 @@ function versionedAsset(string $path): string {
       </div>
     </div>
   </section>
+  </div>
 </main>
 
 <main class="shell workspace" id="workspace" hidden>
@@ -112,13 +117,6 @@ function versionedAsset(string $path): string {
       <h1 id="workspaceTitle" tabindex="-1">Hearing diary</h1>
     </div>
     <button class="button primary add-button" id="addEntryBtn" type="button"><span aria-hidden="true">+</span> Add hearing</button>
-  </section>
-
-  <section class="metrics" aria-label="Hearing totals">
-    <div class="metric"><span>All hearings</span><strong id="totalCount">–</strong></div>
-    <div class="metric metric-upcoming"><span>Upcoming</span><strong id="upcomingCount">–</strong></div>
-    <div class="metric metric-completed"><span>Completed</span><strong id="completedCount">–</strong></div>
-    <div class="metric metric-adjourned"><span>Adjourned</span><strong id="adjournedCount">–</strong></div>
   </section>
 
   <div class="workspace-grid">
@@ -193,6 +191,12 @@ function versionedAsset(string $path): string {
     </section>
 
     <aside>
+      <section class="metrics" aria-label="Hearing totals">
+        <div class="metric"><span>All hearings</span><strong id="totalCount">–</strong></div>
+        <div class="metric metric-upcoming"><span>Upcoming</span><strong id="upcomingCount">–</strong></div>
+        <div class="metric metric-adjourned"><span>Adjourned</span><strong id="adjournedCount">–</strong></div>
+        <div class="metric metric-completed"><span>Completed</span><strong id="completedCount">–</strong></div>
+      </section>
       <section class="agenda panel" aria-labelledby="agendaTitle">
         <h2 id="agendaTitle">Next on the docket</h2>
         <ul id="nextHearings" class="agenda-list"></ul>
@@ -223,36 +227,54 @@ function versionedAsset(string $path): string {
 <section id="printSheet" aria-label="Printable daily docket" hidden></section>
 
 <dialog id="recordDialog" aria-labelledby="recordTitle" data-lenis-prevent>
-  <div class="modal-head">
-    <div><p class="eyebrow" id="recordNumber"></p><h2 id="recordTitle" tabindex="-1"></h2></div>
-    <button class="button icon-button" type="button" id="closeRecord" aria-label="Close hearing details">&times;</button>
-  </div>
-  <dl id="recordDetails" class="record-details"></dl>
-  <div class="record-notes"><h3>Hearing notes</h3><p id="recordNotes"></p></div>
-  <section class="case-files" aria-labelledby="caseFilesTitle">
-    <div class="case-files-heading">
-      <h3 id="caseFilesTitle">Case files</h3>
-      <span id="caseFilesCount" hidden></span>
+  <div class="record-viewport">
+  <div class="record-spread">
+    <section class="record-page record-page-summary" aria-labelledby="recordTitle">
+      <header class="record-heading">
+        <p class="eyebrow" id="recordNumber"></p>
+        <h2 id="recordTitle" tabindex="-1"></h2>
+      </header>
+      <dl id="recordDetails" class="record-details"></dl>
+    </section>
+    <div class="record-page record-page-notes">
+      <button class="button icon-button" type="button" id="closeRecord" aria-label="Close hearing details">&times;</button>
+      <section class="record-notes" aria-labelledby="recordNotesTitle">
+        <h3 id="recordNotesTitle">Hearing notes</h3>
+        <p id="recordNotes"></p>
+      </section>
+      <section class="case-files" aria-labelledby="caseFilesTitle">
+        <div class="case-files-heading">
+          <h3 id="caseFilesTitle">Case files</h3>
+          <span id="caseFilesCount" hidden></span>
+        </div>
+        <p class="case-files-hint" id="caseFilesHint"></p>
+        <form class="case-file-form" id="caseFileForm" hidden>
+          <label for="caseFileInput">Attach an image or document</label>
+          <input id="caseFileInput" type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.docx" aria-describedby="caseFilesHint" required>
+          <button class="button secondary" id="caseFileUpload" type="submit">Upload file</button>
+        </form>
+        <p class="case-file-status" id="caseFilesStatus" role="status" hidden></p>
+        <ul class="case-file-list" id="caseFilesList" aria-label="Attached case files"></ul>
+      </section>
+      <section class="matter-history" id="matterHistory" aria-labelledby="historyTitle" hidden>
+        <h3 id="historyTitle">Other hearings in this matter</h3>
+        <ul id="historyList"></ul>
+      </section>
+      <p class="error" id="recordError" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button class="button danger" id="deleteRecord" type="button">Delete hearing</button>
+        <button class="button primary" id="editRecord" type="button">Edit hearing</button>
+        <button class="button secondary" id="scheduleNext" type="button">Schedule next hearing</button>
+      </div>
     </div>
-    <p class="case-files-hint" id="caseFilesHint"></p>
-    <form class="case-file-form" id="caseFileForm" hidden>
-      <label for="caseFileInput">Attach an image or document</label>
-      <input id="caseFileInput" type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.docx" aria-describedby="caseFilesHint" required>
-      <button class="button secondary" id="caseFileUpload" type="submit">Upload file</button>
-    </form>
-    <p class="case-file-status" id="caseFilesStatus" role="status" hidden></p>
-    <ul class="case-file-list" id="caseFilesList" aria-label="Attached case files"></ul>
-  </section>
-  <section class="matter-history" id="matterHistory" aria-labelledby="historyTitle" hidden>
-    <h3 id="historyTitle">Other hearings in this matter</h3>
-    <ul id="historyList"></ul>
-  </section>
-  <p class="error" id="recordError" role="alert" hidden></p>
-  <div class="modal-actions">
-    <button class="button danger" id="deleteRecord" type="button">Delete hearing</button>
-    <button class="button primary" id="editRecord" type="button">Edit hearing</button>
-    <button class="button secondary" id="scheduleNext" type="button">Schedule next hearing</button>
   </div>
+  </div>
+  <nav class="record-navigation" aria-label="Browse hearings">
+    <button class="button secondary" id="previousRecord" type="button"><span aria-hidden="true">&larr;</span> Previous</button>
+    <span id="recordPosition" role="status"></span>
+    <button class="button secondary" id="nextRecord" type="button">Next <span aria-hidden="true">&rarr;</span></button>
+  </nav>
+  <audio id="pageTurnSound" src="<?= versionedAsset('assets/page-turn.mp3') ?>" preload="auto"></audio>
 </dialog>
 
 <dialog id="entryDialog" aria-labelledby="modalTitle" data-lenis-prevent>
