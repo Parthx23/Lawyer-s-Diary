@@ -1,4 +1,32 @@
 <?php
+if (!empty($_SERVER['PATH_INFO'])) {
+    http_response_code(404);
+    $directory = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+    $home = htmlspecialchars(rtrim($directory, '/') . '/', ENT_QUOTES, 'UTF-8');
+    ?>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Page not found | Lawyer’s Diary</title>
+  <link rel="icon" href="<?= $home ?>assets/favicon.ico" sizes="16x16 32x32">
+  <link rel="stylesheet" href="<?= $home ?>assets/style.css">
+  <link rel="stylesheet" href="<?= $home ?>assets/entrance.css">
+</head>
+<body>
+  <main class="shell missing-page">
+    <p>Lawyer’s Diary</p>
+    <h1>Page not found</h1>
+    <a class="cover-link" href="<?= $home ?>"><span aria-hidden="true">&larr;</span> Back to the diary</a>
+  </main>
+</body>
+</html>
+    <?php
+    exit;
+}
+
 require_once __DIR__ . '/auth/session.php';
 require_once __DIR__ . '/auth/oauth.php';
 
@@ -22,6 +50,13 @@ function versionedAsset(string $path): string {
   <meta name="csrf-token" content="<?= $csrf ?>">
   <meta name="theme-color" content="#301419">
   <meta name="description" content="Open Lawyer’s Diary to find cases, track court hearings, and review hearing notes.">
+  <link rel="canonical" href="https://lawyersdiary.xo.je/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Lawyer’s Diary">
+  <meta property="og:description" content="A private register for cases and court hearings.">
+  <meta property="og:url" content="https://lawyersdiary.xo.je/">
+  <meta property="og:image" content="https://lawyersdiary.xo.je/assets/lawyers-diary-banner.png">
   <title>Lawyer’s Diary</title>
   <link rel="icon" href="assets/favicon.ico" sizes="16x16 32x32">
   <link rel="preload" href="assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
@@ -33,35 +68,66 @@ function versionedAsset(string $path): string {
 </head>
 <body<?= $openAfterSignIn ? ' data-open-after-sign-in' : '' ?>>
 <a class="skip-link" id="skipLink" href="#sign-in">Skip to sign in</a>
-<header class="masthead" id="workspaceHeader" hidden>
-  <div class="shell masthead-inner">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">&#9878;</span><span>Lawyer’s Diary</span></div>
-    <div class="masthead-actions" id="diaryActions" hidden>
-      <span class="lawyer-name" id="currentLawyerName"></span>
-      <button class="button switch-button" id="changeLawyerBtn" type="button">Switch diary <span aria-hidden="true">&rarr;</span></button>
+<main id="landing">
+  <div class="landing-backdrop" aria-hidden="true">
+    <div class="postcard-canvas">
+      <div class="postcard-assemblage">
+        <?php foreach ([
+            ['letter', 151, 37, 945, 579, -6, 0.14, -3],
+            ['news-left', 0, 0, 463, 256, 8, 0.21, 4],
+            ['news-right', 899, 0, 409, 277, -10, 0.17, -5],
+            ['foliage', 148, 299, 94, 245, -19, 0.2, -9],
+            ['townhouse', 0, 184, 188, 443, -13, 0.24, -5],
+            ['mansard', 95, 262, 379, 474, 12, 0.3, 4],
+            ['cathedral', 515, 203, 257, 503, -12, 0.29, -5],
+            ['street', 447, 593, 145, 143, -14, 0.25, -6],
+            ['masonry', 566, 528, 251, 208, 18, 0.2, 5],
+            ['brick-spire', 804, 375, 60, 208, -13, 0.29, -4],
+            ['brick-towers', 780, 437, 185, 299, 7, 0.24, 5],
+            ['clocktower', 931, 83, 182, 383, 9, 0.27, 4],
+            ['blue-dome', 1079, 198, 229, 224, -14, 0.2, -4],
+            ['portico', 928, 383, 380, 353, 8, 0.24, 5],
+            ['postmark', 700, 86, 240, 124, -11, 0.21, -6],
+            ['stamp', 1035, 0, 150, 88, -36, 0.21, -10],
+            ['bird', 45, 0, 260, 310, 11, 0.24, 8],
+            ['corner-card', 0, 592, 186, 144, 17, 0.22, 8],
+            ['papers', 967, 564, 341, 172, -15, 0.18, -5],
+        ] as [$fragment, $x, $y, $width, $height, $drift, $rise, $tilt]): ?>
+          <img class="postcard-piece" src="<?= versionedAsset('assets/collage/postcard-original-' . $fragment . '.webp') ?>"
+            width="<?= $width ?>" height="<?= $height ?>" alt="" decoding="async"
+            style="--fragment-x: <?= $x / 1308 * 100 ?>%; --fragment-y: <?= $y / 736 * 100 ?>%; --fragment-width: <?= $width / 1308 * 100 ?>%;"
+            data-drift="<?= $drift ?>" data-rise="<?= $rise ?>" data-tilt="<?= $tilt ?>">
+        <?php endforeach; ?>
+      </div>
+      <img class="postcard-plate" src="<?= versionedAsset('assets/collage/postcard-original.webp') ?>" alt="" width="1308" height="736" fetchpriority="high">
+    </div>
+    <div class="landing-shade"></div>
+  </div>
+  <div class="justice-rail" aria-hidden="true">
+    <div class="justice-media">
+      <img src="<?= versionedAsset('assets/collage/justice-tripo-front.webp') ?>" alt="" width="384" height="504" decoding="async">
+      <canvas width="384" height="504" data-sheets="<?= implode(' ', array_map(
+          static fn (int $sheet): string => versionedAsset('assets/collage/justice-tripo-' . $sheet . '.webp'),
+          range(1, 10)
+      )) ?>"></canvas>
     </div>
   </div>
-</header>
-
-<main id="landing">
+  <button class="cover-link sound-toggle" id="landingSound" type="button" aria-pressed="false"><span aria-hidden="true">&#9834;</span> Sound</button>
+  <audio id="landingAudio" src="<?= versionedAsset('assets/collage/diary-ambience.mp3') ?>" preload="none" loop></audio>
   <section class="court-cover" id="cover" aria-labelledby="coverTitle">
     <div class="court-poster" id="courtPoster" tabindex="-1">
       <div class="cover-top">
         <div class="cover-brand"><span class="cover-seal" aria-hidden="true">&#9878;</span> Lawyer’s Diary</div>
-        <a class="cover-link" href="#sign-in">Sign in <span aria-hidden="true">&darr;</span></a>
+        <a class="cover-link" href="#sign-in"><?= $signedIn ? 'Open diary' : 'Sign in' ?> <span aria-hidden="true">&nearr;</span></a>
       </div>
-      <div class="cover-collage" aria-hidden="true">
-        <img class="cutout newsprint-top" src="assets/collage/newsprint.webp" srcset="assets/collage/newsprint-small.webp 320w, assets/collage/newsprint.webp 660w" sizes="(max-width: 720px) 53vw, 32vw" alt="" width="660" height="419" fetchpriority="low" decoding="async">
-        <img class="cutout law-books" src="assets/collage/books.webp" srcset="assets/collage/books-small.webp 320w, assets/collage/books.webp 656w" sizes="(max-width: 720px) 37vw, 27vw" alt="" width="656" height="474" fetchpriority="low" decoding="async">
-        <img class="cutout judge-gavel" src="assets/collage/gavel.webp" srcset="assets/collage/gavel-small.webp 320w, assets/collage/gavel.webp 660w" sizes="(max-width: 720px) 46vw, 32vw" alt="" width="660" height="477" fetchpriority="low" decoding="async">
-        <img class="cutout justice-scales" src="assets/collage/scales.webp" srcset="assets/collage/scales-small.webp 320w, assets/collage/scales.webp 543w" sizes="(max-width: 720px) 43vw, 25vw" alt="" width="543" height="500" fetchpriority="low" decoding="async">
-        <img class="cutout newsprint-bottom" src="assets/collage/newsprint.webp" srcset="assets/collage/newsprint-small.webp 320w, assets/collage/newsprint.webp 660w" sizes="(max-width: 720px) 53vw, 32vw" alt="" width="660" height="419" fetchpriority="low" decoding="async">
+      <div class="court-scene">
+        <div class="cover-type">
+          <p class="court-session">Court in session</p>
+          <h1 id="coverTitle">Lawyer’s <em>Diary</em></h1>
+          <p class="cover-description">A private register for cases and court hearings.</p>
+        </div>
+        <a class="cover-scroll" href="#sign-in"><span>Continue to the diary</span><span class="scroll-arrow" aria-hidden="true">&darr;</span></a>
       </div>
-      <div class="cover-type">
-        <h1 id="coverTitle">Lawyer’s <em>Diary</em></h1>
-        <p>The court hearing register</p>
-      </div>
-      <a class="cover-scroll" href="#sign-in"><span>Scroll to enter</span><span class="scroll-arrow" aria-hidden="true">&darr;</span></a>
     </div>
   </section>
 
@@ -69,20 +135,13 @@ function versionedAsset(string $path): string {
     <div class="shell">
       <a class="back-cover" href="#cover"><span aria-hidden="true">&uarr;</span> Back to cover</a>
       <div class="entry-spread">
-        <div class="entry-cover" aria-hidden="true">
-          <div class="entry-cover-frame">
-            <span class="cover-seal">&#9878;</span>
-            <p>Hearing<br><em>register</em></p>
-            <img src="assets/collage/books.webp" srcset="assets/collage/books-small.webp 320w, assets/collage/books.webp 656w" sizes="(max-width: 560px) 50vw, 36vw" alt="" width="656" height="474" loading="lazy" decoding="async">
-          </div>
-        </div>
         <div class="entry-page">
           <h2 id="signInTitle">Sign in,<br><em>Your Honor.</em></h2>
           <p class="landing-intro"><?= $signedIn ? 'Your private hearing diary is ready.' : 'Use your Google account to open your private hearing diary.' ?></p>
           <div class="sign-in-actions">
             <?php if ($signedIn): ?>
               <button class="button primary" id="openDiaryButton" type="button">Open my diary <span aria-hidden="true">&rarr;</span></button>
-              <form action="auth/logout.php" method="post">
+              <form action="auth/logout.php" method="post" id="signOutForm">
                 <input type="hidden" name="csrf" value="<?= $csrf ?>">
                 <button class="text-button" type="submit">Sign out</button>
               </form>
@@ -105,31 +164,27 @@ function versionedAsset(string $path): string {
   </section>
 </main>
 
-<main class="shell workspace" id="workspace" hidden>
-  <section class="hero" aria-labelledby="workspaceTitle">
-    <div class="hero-content">
-      <p class="eyebrow" id="todayLabel"></p>
-      <h1 id="workspaceTitle" tabindex="-1">Hearing diary</h1>
-    </div>
-    <button class="button primary add-button" id="addEntryBtn" type="button"><span aria-hidden="true">+</span> Add hearing</button>
-  </section>
-
-  <section class="metrics" aria-label="Hearing totals">
-    <div class="metric"><span>All hearings</span><strong id="totalCount">–</strong></div>
-    <div class="metric metric-upcoming"><span>Upcoming</span><strong id="upcomingCount">–</strong></div>
-    <div class="metric metric-completed"><span>Completed</span><strong id="completedCount">–</strong></div>
-    <div class="metric metric-adjourned"><span>Adjourned</span><strong id="adjournedCount">–</strong></div>
-  </section>
-
-  <div class="workspace-grid">
-    <section class="register panel" aria-labelledby="registerTitle">
+<main class="workspace" id="workspace" hidden>
+  <div class="diary-volume book-spread">
+    <section class="hero" aria-labelledby="workspaceTitle">
+      <div class="hero-content">
+        <p class="eyebrow" id="todayLabel"></p>
+        <h2 id="workspaceTitle" tabindex="-1">Welcome, <span id="welcomeName"></span></h2>
+      </div>
+      <button class="button primary add-button" id="addEntryBtn" type="button"><span aria-hidden="true">+</span> Add hearing</button>
+    </section>
+    <section class="diary-index" aria-labelledby="registerTitle">
+      <div class="diary-index-header">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">&#9878;</span><span>Lawyer’s Diary</span></div>
+        <button class="button secondary" id="signOutBtn" type="button">Sign out <span aria-hidden="true">&rarr;</span></button>
+      </div>
       <div class="register-head">
         <h2 id="registerTitle">Case register</h2>
         <div class="register-tools">
           <button class="text-button" id="clearFilters" type="button" hidden>Clear filters</button>
           <div class="view-switch" role="group" aria-label="Hearing view">
-            <button id="showRegister" type="button" aria-pressed="true">Register</button>
-            <button id="showCalendar" type="button" aria-pressed="false">Calendar</button>
+            <button id="showCalendar" type="button" aria-pressed="true">Calendar</button>
+            <button id="showRegister" type="button" aria-pressed="false">Register</button>
           </div>
         </div>
       </div>
@@ -141,7 +196,7 @@ function versionedAsset(string $path): string {
             <input id="searchInput" type="search" placeholder="Case, client, or notes">
           </span>
         </label>
-        <label><span id="statusFilterLabel">Status</span><select id="statusFilter" aria-labelledby="statusFilterLabel"><option value="">All statuses</option><option>Upcoming</option><option>Completed</option><option>Adjourned</option></select></label>
+        <label><span id="statusFilterLabel">Status</span><select id="statusFilter" aria-labelledby="statusFilterLabel"><option value="">All statuses</option><option value="active">Active (upcoming and adjourned)</option><option>Upcoming</option><option>Completed</option><option>Adjourned</option></select></label>
         <label><span id="courtFilterLabel">Court</span><select id="courtFilter" aria-labelledby="courtFilterLabel"><option value="">All courts</option></select></label>
         <details class="date-filter" id="dateFilterMenu">
           <summary>Date range</summary>
@@ -153,23 +208,37 @@ function versionedAsset(string $path): string {
         </details>
       </div>
       <div class="active-filters" id="activeFilters" aria-label="Active filters" hidden></div>
+    </section>
+    <section class="register" aria-labelledby="registerTitle">
       <div class="results-bar">
         <p id="resultCount" role="status">Loading hearings…</p>
         <label class="sort-control">Sort by <select id="sortOrder"><option value="asc">Earliest date</option><option value="desc">Latest date</option><option value="client">Client name</option></select></label>
       </div>
       <section class="hearing-calendar" id="hearingCalendar" aria-labelledby="calendarMonth" hidden>
         <div class="calendar-header">
-          <h3 id="calendarMonth" aria-live="polite"></h3>
+          <div>
+            <h3 id="calendarMonth" aria-live="polite"></h3>
+            <p id="calendarSummary" role="status"></p>
+          </div>
           <div class="calendar-navigation">
             <button class="button secondary" id="previousMonth" type="button" aria-label="Previous month">&larr;</button>
             <button class="button secondary" id="currentMonth" type="button">This month</button>
             <button class="button secondary" id="nextMonth" type="button" aria-label="Next month">&rarr;</button>
           </div>
         </div>
+        <p class="calendar-mobile-hint">Tap a date to see full case names.</p>
         <table class="calendar-table" aria-labelledby="calendarMonth">
           <thead><tr><th scope="col" abbr="Monday">Mon</th><th scope="col" abbr="Tuesday">Tue</th><th scope="col" abbr="Wednesday">Wed</th><th scope="col" abbr="Thursday">Thu</th><th scope="col" abbr="Friday">Fri</th><th scope="col" abbr="Saturday">Sat</th><th scope="col" abbr="Sunday">Sun</th></tr></thead>
           <tbody id="calendarDays"></tbody>
         </table>
+        <section class="calendar-day-sheet" id="calendarDaySheet" aria-labelledby="calendarDayTitle" hidden>
+          <div class="calendar-header">
+            <h4 id="calendarDayTitle" tabindex="-1"></h4>
+            <button class="button secondary" id="openCalendarDocket" type="button">View daily docket</button>
+          </div>
+          <ul id="calendarDayHearings"></ul>
+          <p id="calendarDayEmpty" hidden>No hearings scheduled for this date.</p>
+        </section>
       </section>
       <div class="daily-docket" id="dailyDocket" hidden>
         <h3 id="docketDate" tabindex="-1"></h3>
@@ -184,7 +253,7 @@ function versionedAsset(string $path): string {
       <div class="empty-state" id="registerMessage" hidden>
         <strong id="messageTitle"></strong>
         <p id="messageText"></p>
-        <button class="button secondary" id="messageAction" type="button" hidden></button>
+        <button class="button secondary" id="messageAction" type="button" hidden>Try again</button>
       </div>
       <nav class="pagination" id="pagination" aria-label="Register pages" hidden>
         <span id="pageLabel"></span>
@@ -192,8 +261,14 @@ function versionedAsset(string $path): string {
       </nav>
     </section>
 
-    <aside>
-      <section class="agenda panel" aria-labelledby="agendaTitle">
+    <aside class="diary-summary">
+      <section class="metrics" aria-label="Hearing totals">
+        <div class="metric"><span>All hearings</span><strong id="totalCount">…</strong></div>
+        <div class="metric metric-upcoming"><span>Upcoming</span><strong id="upcomingCount">…</strong></div>
+        <div class="metric metric-completed"><span>Completed</span><strong id="completedCount">…</strong></div>
+        <div class="metric metric-adjourned"><span>Adjourned</span><strong id="adjournedCount">…</strong></div>
+      </section>
+      <section class="agenda" aria-labelledby="agendaTitle">
         <h2 id="agendaTitle">Next on the docket</h2>
         <ul id="nextHearings" class="agenda-list"></ul>
       </section>
@@ -207,7 +282,7 @@ function versionedAsset(string $path): string {
     <div class="folio-light"></div>
     <div class="folio-shadow"></div>
     <div class="folio-model">
-      <div class="folio-pages"><span>Hearing diary</span><i></i></div>
+      <div class="folio-pages"><span id="folioGreeting">Hearing diary</span><i></i></div>
       <div class="folio-ribbon"></div>
       <div class="folio-sheet"></div>
       <div class="folio-sheet"></div>
@@ -223,35 +298,51 @@ function versionedAsset(string $path): string {
 <section id="printSheet" aria-label="Printable daily docket" hidden></section>
 
 <dialog id="recordDialog" aria-labelledby="recordTitle" data-lenis-prevent>
-  <div class="modal-head">
-    <div><p class="eyebrow" id="recordNumber"></p><h2 id="recordTitle" tabindex="-1"></h2></div>
-    <button class="button icon-button" type="button" id="closeRecord" aria-label="Close hearing details">&times;</button>
-  </div>
-  <dl id="recordDetails" class="record-details"></dl>
-  <div class="record-notes"><h3>Hearing notes</h3><p id="recordNotes"></p></div>
-  <section class="case-files" aria-labelledby="caseFilesTitle">
-    <div class="case-files-heading">
-      <h3 id="caseFilesTitle">Case files</h3>
-      <span id="caseFilesCount" hidden></span>
+  <div class="record-scroll" id="recordScroll">
+    <div class="record-frame">
+      <div class="record-toolbar">
+        <button class="button secondary" type="button" id="closeRecord"><span aria-hidden="true">&larr;</span> <span id="recordBackLabel">Back to diary</span></button>
+      </div>
+      <div class="record-book book-spread">
+        <section class="record-page record-page-left" aria-labelledby="recordTitle">
+          <p class="eyebrow" id="recordNumber"></p>
+          <h2 id="recordTitle" tabindex="-1"></h2>
+          <h3 class="record-section-title">Case overview</h3>
+          <dl id="recordDetails" class="record-details"></dl>
+          <section class="matter-history" id="matterHistory" aria-labelledby="historyTitle" hidden>
+            <h3 class="record-section-title" id="historyTitle">Other hearing dates</h3>
+            <ul id="historyList"></ul>
+          </section>
+        </section>
+        <section class="record-page record-page-right" aria-labelledby="recordNotesTitle">
+          <div class="record-notes"><h3 class="record-section-title" id="recordNotesTitle">Hearing notes</h3><p id="recordNotes"></p></div>
+          <section class="case-files" aria-labelledby="caseFilesTitle">
+            <div class="case-files-heading">
+              <h3 id="caseFilesTitle">Case files</h3>
+              <span id="caseFilesCount" hidden></span>
+            </div>
+            <p class="case-files-hint" id="caseFilesHint"></p>
+            <form class="case-file-form" id="caseFileForm" hidden>
+              <label for="caseFileInput">Attach an image or document</label>
+              <input id="caseFileInput" type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.docx" aria-describedby="caseFilesHint" required>
+              <button class="button secondary" id="caseFileUpload" type="submit">Upload file</button>
+            </form>
+            <p class="case-file-status" id="caseFilesStatus" role="status" hidden></p>
+            <ul class="case-file-list" id="caseFilesList" aria-label="Attached case files"></ul>
+          </section>
+          <p class="error" id="recordError" role="alert" hidden></p>
+          <div class="modal-actions">
+            <button class="button primary" id="editRecord" type="button">Edit hearing</button>
+            <button class="button secondary" id="scheduleNext" type="button">Schedule next hearing</button>
+            <button class="button danger" id="deleteRecord" type="button">Delete hearing</button>
+          </div>
+        </section>
+        <div class="record-turn" id="recordTurn" aria-hidden="true" hidden>
+          <div class="record-turn-shadow"></div>
+          <div class="record-leaf"><i></i><i></i></div>
+        </div>
+      </div>
     </div>
-    <p class="case-files-hint" id="caseFilesHint"></p>
-    <form class="case-file-form" id="caseFileForm" hidden>
-      <label for="caseFileInput">Attach an image or document</label>
-      <input id="caseFileInput" type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.docx" aria-describedby="caseFilesHint" required>
-      <button class="button secondary" id="caseFileUpload" type="submit">Upload file</button>
-    </form>
-    <p class="case-file-status" id="caseFilesStatus" role="status" hidden></p>
-    <ul class="case-file-list" id="caseFilesList" aria-label="Attached case files"></ul>
-  </section>
-  <section class="matter-history" id="matterHistory" aria-labelledby="historyTitle" hidden>
-    <h3 id="historyTitle">Other hearings in this matter</h3>
-    <ul id="historyList"></ul>
-  </section>
-  <p class="error" id="recordError" role="alert" hidden></p>
-  <div class="modal-actions">
-    <button class="button danger" id="deleteRecord" type="button">Delete hearing</button>
-    <button class="button primary" id="editRecord" type="button">Edit hearing</button>
-    <button class="button secondary" id="scheduleNext" type="button">Schedule next hearing</button>
   </div>
 </dialog>
 
@@ -286,8 +377,8 @@ function versionedAsset(string $path): string {
 <script src="assets/vendor/ScrollTrigger.min.js" defer></script>
 <script src="assets/vendor/lenis.min.js" defer></script>
 <script src="<?= versionedAsset('assets/entrance.js') ?>" defer></script>
-<script src="assets/folio.js" defer></script>
-<script src="assets/calendar.js" defer></script>
+<script src="<?= versionedAsset('assets/folio.js') ?>" defer></script>
+<script src="<?= versionedAsset('assets/calendar.js') ?>" defer></script>
 <script src="<?= versionedAsset('assets/case-files.js') ?>" defer></script>
 <script src="<?= versionedAsset('assets/app.js') ?>" defer></script>
 </body>

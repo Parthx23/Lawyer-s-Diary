@@ -20,7 +20,8 @@ let selectedRecord;
 let recordTrigger;
 let busy = false;
 let turningDiary = false;
-let calendarVisible = false;
+let turningRecord = false;
+let calendarVisible = true;
 let docketMatches = [];
 let toastTimer;
 
@@ -38,13 +39,7 @@ const compareDates = (a, b) =>
 const statusPill = (status) =>
   '<span class="pill status-' + escapeHtml(status.toLowerCase()) + '">' + escapeHtml(status) + '</span>';
 
-const calendar = new HearingCalendar($('#hearingCalendar'), (day) => {
-  $('#startDate').value = day;
-  $('#endDate').value = day;
-  page = 1;
-  setCalendarVisible(false);
-  $('#docketDate').focus();
-});
+const calendar = new HearingCalendar($('#hearingCalendar'));
 
 async function request(url, values, signal) {
   const multipart = values instanceof FormData;
@@ -92,7 +87,7 @@ function render() {
   const exactDate = start && start === end ? start : '';
   const activeFilters = [
     ['searchInput', query ? 'Search: ' + query : ''],
-    ['statusFilter', status],
+    ['statusFilter', status === 'active' ? 'Active' : status],
     ['courtFilter', court],
     ['exactDate', exactDate ? prettyDate(exactDate) : ''],
     ['startDate', start && !exactDate ? 'From ' + prettyDate(start) : ''],
@@ -118,7 +113,9 @@ function render() {
 
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matchesTextAndCourt = entries.filter((entry) =>
-    (!status || entry.status === status) &&
+    (!status || (status === 'active'
+      ? entry.status === 'Upcoming' || entry.status === 'Adjourned'
+      : entry.status === status)) &&
     (!court || entry.court_name === court) &&
     words.every((word) => entry.searchText.includes(word))
   );
@@ -128,8 +125,10 @@ function render() {
   );
 
   if (calendarVisible) {
-    calendar.render(matchesTextAndCourt, exactDate);
-    showRegisterMessage();
+    calendar.render(entries, matches, activeFilters.length > 0);
+    if (dateError) showRegisterMessage('The date range needs a correction', dateError, 'Clear filters');
+    else if (!entries.length) showRegisterMessage('Your diary is empty', 'Add your first hearing to start the case register.', 'Add hearing');
+    else showRegisterMessage();
     return;
   }
 
@@ -275,7 +274,11 @@ async function openDiary(values) {
   const buttons = [$('#openDiaryButton'), $('#openDemoButton')].filter(Boolean);
   buttons.forEach((button) => { button.disabled = true; });
   showError('#lawyerError');
-  const pending = request('api/lawyers.php', values).then((data) => ({data}), (error) => ({error}));
+  $('#folioGreeting').textContent = 'Hearing diary';
+  const pending = request('api/lawyers.php', values).then((data) => {
+    $('#folioGreeting').textContent = 'Welcome, ' + data.lawyer.name;
+    return {data};
+  }, (error) => ({error}));
 
   try {
     await window.playDiaryTurn(true, async () => {
@@ -283,17 +286,15 @@ async function openDiary(values) {
       if (error) throw error;
       currentLawyer = data.lawyer;
       activeDiaryIsDemo = Boolean(values.demo);
-      $('#currentLawyerName').textContent = currentLawyer.name;
+      $('#welcomeName').textContent = currentLawyer.name;
       document.dispatchEvent(new Event('diary:opening'));
       $('#landing').hidden = true;
       $('#workspace').hidden = false;
-      $('#workspaceHeader').hidden = false;
-      $('#diaryActions').hidden = false;
       document.body.classList.add('diary-open');
       $('#skipLink').setAttribute('href', '#workspaceTitle');
       $('#skipLink').textContent = 'Skip to hearing diary';
       window.scrollTo({top: 0, behavior: 'instant'});
-      loadEntries();
+      await loadEntries();
     });
     $('#workspaceTitle').focus({preventScroll: true});
   } catch (error) {
@@ -305,12 +306,19 @@ async function openDiary(values) {
   }
 }
 
-function openRecord(event) {
+async function openRecord(event) {
   const button = event.target.closest('[data-view]');
-  if (!button) return;
-  selectedRecord = entries.find((entry) => String(entry.id) === button.dataset.view);
-  if (!selectedRecord) return;
-  if (!recordDialog.open) recordTrigger = button;
+  if (!button || turningRecord || busy) return;
+  const index = entries.findIndex((entry) => String(entry.id) === button.dataset.view);
+  if (index === -1) return;
+  const opening = !recordDialog.open;
+  const source = opening ? button.getBoundingClientRect() : null;
+  const backwards = !opening && index < entries.indexOf(selectedRecord);
+  if (opening) {
+    recordTrigger = button;
+    $('#recordBackLabel').textContent = calendarVisible ? 'Back to calendar' : 'Back to register';
+  }
+  selectedRecord = entries[index];
   $('#recordNumber').textContent = 'Hearing #' + selectedRecord.id;
   $('#recordTitle').textContent = selectedRecord.case_title;
   const details = [
@@ -327,8 +335,31 @@ function openRecord(event) {
   window.caseFiles.open(selectedRecord.id, activeDiaryIsDemo);
   renderMatterHistory();
   showError('#recordError');
-  if (recordDialog.open) $('#recordTitle').focus();
-  else recordDialog.showModal();
+  if (opening) recordDialog.showModal();
+  $('#recordScroll').scrollTop = 0;
+  turningRecord = true;
+  try {
+    await window.playRecordTurn({source, backwards});
+  } finally {
+    turningRecord = false;
+    $('#recordTitle').focus({preventScroll: true});
+  }
+}
+
+async function closeRecord() {
+  if (turningRecord || busy) return;
+  turningRecord = true;
+  try {
+    await window.playRecordTurn({
+      source: recordTrigger?.getBoundingClientRect(),
+      closing: true,
+      backwards: true
+    });
+  } finally {
+    recordDialog.close();
+    turningRecord = false;
+    recordTrigger?.focus({preventScroll: true});
+  }
 }
 
 function renderMatterHistory() {
@@ -402,7 +433,7 @@ $('#todayLabel').textContent = new Intl.DateTimeFormat(undefined, {
 
 $('#openDiaryButton')?.addEventListener('click', () => openDiary({}));
 $('#openDemoButton').addEventListener('click', () => openDiary({demo: true}));
-$('#changeLawyerBtn').addEventListener('click', async () => {
+$('#signOutBtn').addEventListener('click', async () => {
   if (turningDiary) return;
   turningDiary = true;
   try {
@@ -417,20 +448,20 @@ $('#changeLawyerBtn').addEventListener('click', async () => {
       $('#toast').classList.remove('show');
       $('#toast').textContent = '';
       $('#workspace').hidden = true;
-      $('#workspaceHeader').hidden = true;
-      $('#diaryActions').hidden = true;
       $('#landing').hidden = false;
       document.body.classList.remove('diary-open');
       $('#skipLink').setAttribute('href', '#sign-in');
       $('#skipLink').textContent = 'Skip to sign in';
       $('#sortOrder').value = 'asc';
       calendar.reset();
-      setCalendarVisible(false);
+      setCalendarVisible(true);
       renderCourts();
       clearFilters();
       document.dispatchEvent(new Event('diary:closed'));
     });
-    ($('#openDiaryButton') || $('#googleSignIn') || $('#openDemoButton')).focus({preventScroll: true});
+    const signOutForm = $('#signOutForm');
+    if (signOutForm) signOutForm.requestSubmit();
+    else ($('#googleSignIn') || $('#openDemoButton')).focus({preventScroll: true});
   } finally {
     turningDiary = false;
   }
@@ -438,6 +469,13 @@ $('#changeLawyerBtn').addEventListener('click', async () => {
 
 $('#showCalendar').addEventListener('click', () => setCalendarVisible(true));
 $('#showRegister').addEventListener('click', () => setCalendarVisible(false));
+$('#openCalendarDocket').addEventListener('click', () => {
+  $('#startDate').value = calendar.selected;
+  $('#endDate').value = calendar.selected;
+  page = 1;
+  setCalendarVisible(false);
+  $('#docketDate').focus();
+});
 $('#printDocket').addEventListener('click', printDailyDocket);
 for (const id of [...filters, 'sortOrder']) {
   $('#' + id).addEventListener(id === 'searchInput' ? 'input' : 'change', () => {
@@ -490,15 +528,18 @@ $('#nextPage').addEventListener('click', () => {
 });
 
 $('#entriesBody').addEventListener('click', openRecord);
+$('#hearingCalendar').addEventListener('click', openRecord);
 $('#nextHearings').addEventListener('click', openRecord);
 $('#historyList').addEventListener('click', openRecord);
 $('#addEntryBtn').addEventListener('click', () => openForm());
-$('#closeRecord').addEventListener('click', () => recordDialog.close());
+$('#closeRecord').addEventListener('click', closeRecord);
 $('#closeModal').addEventListener('click', () => entryDialog.close());
 $('#cancelModal').addEventListener('click', () => entryDialog.close());
-for (const dialog of [recordDialog, entryDialog]) {
-  dialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
-}
+recordDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeRecord();
+});
+entryDialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
 $('#editRecord').addEventListener('click', () => {
   recordDialog.close();
   recordTrigger?.focus();

@@ -13,11 +13,15 @@
   const wipe = overlay.querySelector('.folio-wipe');
   const landing = document.querySelector('#landing');
   const workspace = document.querySelector('#workspace');
-  const header = document.querySelector('#workspaceHeader');
-  const views = [landing, workspace, header];
+  const diary = workspace.querySelector('.diary-volume');
+  const hero = diary.querySelector('.hero-content');
+  const diaryDetails = Array.from(diary.querySelectorAll('.diary-index, .register, .diary-summary, .add-button'));
+  const views = [landing, workspace];
+  overlay.addEventListener('wheel', (event) => event.preventDefault(), {passive: false});
 
   function turnBook(opening) {
     gsap.set(stage, {visibility: 'visible'});
+    gsap.set(model, {x: 0, y: 0, opacity: 1});
     gsap.set([scrim, light], {opacity: 0});
     gsap.set(wipe, {visibility: 'hidden'});
     gsap.set(light, {xPercent: opening ? -11 : 8, yPercent: -5});
@@ -57,17 +61,50 @@
       scaleX: rect.width / viewport.width, scaleY: rect.height / viewport.height, xPercent: 0};
   }
 
-  function revealView(opening) {
-    const destination = opening ? workspace : landing;
-    const elements = opening
-      ? [header.querySelector('.masthead-inner'), workspace.querySelector('.hero-content'), workspace.querySelector('.add-button'),
-        workspace.querySelector('.metrics'), workspace.querySelector('.workspace-grid')]
-      : Array.from(landing.querySelectorAll('.back-cover, .entry-cover-frame, .entry-page'));
+  async function zoomIntoDiary(swap) {
+    await swap();
+    const source = model.getBoundingClientRect();
+    const target = diary.getBoundingClientRect();
+
+    // Both books travel through the same rectangle so the paper stays under the camera.
+    gsap.set(diary, {
+      transformOrigin: 'top left',
+      willChange: 'transform',
+      x: source.left - target.left,
+      y: source.top - target.top,
+      scaleX: source.width / target.width,
+      scaleY: source.height / target.height
+    });
+    gsap.set([hero, ...diaryDetails], {opacity: 0});
+
+    try {
+      const travel = {duration: .76, ease: 'power2.inOut'};
+      await gsap.timeline()
+        .to(diary, {x: 0, y: 0, scaleX: 1, scaleY: 1, ...travel}, 0)
+        .to(model, {
+          x: target.left + target.width / 2 - source.left - source.width / 2,
+          y: target.top + target.height / 2 - source.top - source.height / 2,
+          scaleX: target.width / model.offsetWidth,
+          scaleY: target.height / model.offsetHeight,
+          ...travel
+        }, 0)
+        .to([scrim, light, shadow], {opacity: 0, duration: .36, ease: 'power1.inOut'}, .1)
+        .to(model, {opacity: 0, duration: .32, ease: 'sine.inOut'}, .36)
+        .to(hero, {opacity: 1, duration: .26, ease: 'sine.out'}, .54)
+        .fromTo(diaryDetails, {y: 7}, {y: 0, opacity: 1, duration: .32, stagger: .035, ease: 'power2.out'}, .69);
+    } finally {
+      gsap.set(diary, {clearProps: 'transform,transformOrigin,willChange'});
+      gsap.set([hero, ...diaryDetails], {clearProps: 'opacity,transform'});
+    }
+  }
+
+  function revealLanding() {
+    const elements = landing.querySelectorAll('.back-cover, .entry-page');
     const reveal = gsap.timeline();
     reveal.to(wipe, {xPercent: 101, duration: .47, ease: 'power3.inOut'}, 0);
-    if (!destination.hidden) {
+    if (!landing.hidden) {
       reveal.from(elements, {
-        y: opening ? 24 : 17, opacity: 0, duration: .45, stagger: .035,
+        y: 17, opacity: 0, duration: .45, stagger: .035,
         ease: 'power3.out', clearProps: 'transform,opacity'
       }, .06);
     }
@@ -79,29 +116,111 @@
     views.forEach((view) => { view.inert = true; });
     overlay.dataset.direction = opening ? 'open' : 'close';
     overlay.hidden = false;
-    // A long browser frame must not jump over the hinge or the page turn.
-    gsap.ticker.lagSmoothing(110, 24);
 
     try {
       await turnBook(opening);
-      const surface = overlay.querySelector(opening ? '.folio-pages' : '.folio-front');
+      if (opening) {
+        try {
+          await zoomIntoDiary(swap);
+        } catch (error) {
+          await gsap.to(stage, {opacity: 0, duration: .23, clearProps: 'opacity'});
+          throw error;
+        }
+        return;
+      }
+      const surface = overlay.querySelector('.folio-front');
       gsap.set(wipe, {...surfaceFrame(surface), visibility: 'visible', opacity: 0});
       await gsap.timeline()
-        .to(model, {scale: 1.32, xPercent: opening ? -9 : -26, duration: .36, ease: 'power2.in'}, 0)
+        .to(model, {scale: 1.32, xPercent: -26, duration: .36, ease: 'power2.in'}, 0)
         .to(wipe, {opacity: 1, duration: .16, ease: 'power2.in'}, 0)
         .to(wipe, {x: 0, y: 0, scaleX: 1, scaleY: 1, duration: .36, ease: 'power3.inOut'}, 0);
       gsap.set(stage, {visibility: 'hidden'});
       try {
         await swap();
       } finally {
-        // Even a failed request releases the wipe to the view that is still on screen.
-        gsap.ticker.lagSmoothing(110, 24);
-        await revealView(opening);
+        await revealLanding();
       }
     } finally {
-      gsap.ticker.lagSmoothing(0);
       overlay.hidden = true;
       views.forEach((view) => { view.inert = false; });
+    }
+  };
+
+  const recordDialog = document.querySelector('#recordDialog');
+  const recordFrame = recordDialog.querySelector('.record-frame');
+  const recordTurn = recordDialog.querySelector('#recordTurn');
+  const recordContent = Array.from(recordFrame.querySelectorAll('.record-toolbar .button, .record-page'));
+  const recordLeaf = recordTurn.querySelector('.record-leaf');
+  const recordShadow = recordTurn.querySelector('.record-turn-shadow');
+
+  const leafFrames = [
+    {offset: 0, transform: 'rotateY(-2deg) rotateZ(0deg)', easing: 'ease-in'},
+    {offset: .18, transform: 'rotateY(-10deg) rotateZ(-.6deg)', easing: 'cubic-bezier(.38, .02, .55, .95)'},
+    {offset: .54, transform: 'rotateY(-106deg) rotateZ(-2.2deg)', easing: 'cubic-bezier(.18, .63, .32, 1)'},
+    {offset: .91, transform: 'rotateY(-174deg) rotateZ(-.2deg)', easing: 'ease-out'},
+    {offset: 1, transform: 'rotateY(-177deg) rotateZ(0deg)'}
+  ];
+
+  function recordZoom(source) {
+    const frame = recordFrame.getBoundingClientRect();
+    const visibleTop = Math.max(0, frame.top);
+    const visibleHeight = Math.min(innerHeight, frame.bottom) - visibleTop;
+    const centerX = frame.left + frame.width / 2;
+    const centerY = visibleTop + visibleHeight / 2;
+    const x = Math.min(innerWidth - 24, Math.max(24, source.left + source.width / 2));
+    const y = Math.min(innerHeight - 24, Math.max(24, source.top + source.height / 2));
+    const scale = Math.min(.28, Math.max(.1, (source.width * 1.15) / frame.width));
+    const tilt = x < centerX ? -4 : 4;
+    return {
+      transformOrigin: `50% ${centerY - frame.top}px`,
+      compact: `translate3d(${x - centerX}px, ${y - centerY}px, 0) scale(${scale}) rotate(${tilt}deg)`,
+      full: 'translate3d(0, 0, 0) scale(1) rotate(0deg)'
+    };
+  }
+
+  window.playRecordTurn = async ({source, closing = false, backwards = false}) => {
+    if (reducedMotion.matches || !recordFrame.animate) return;
+    const zooming = Boolean(source);
+    const duration = zooming ? (closing ? 460 : 660) : 440;
+    const animations = [];
+    const animate = (element, frames, options = {}) => {
+      animations.push(element.animate(frames, {duration, fill: 'both', ...options}));
+    };
+
+    recordTurn.hidden = false;
+    recordContent.forEach((element) => { element.inert = true; });
+
+    try {
+      if (zooming) {
+        const {transformOrigin, compact, full} = recordZoom(source);
+        recordFrame.style.transformOrigin = transformOrigin;
+        recordDialog.style.setProperty('--record-duration', duration + 'ms');
+        recordDialog.dataset.motion = closing ? 'closing' : 'opening';
+        const direction = closing ? 'reverse' : 'normal';
+        const easing = closing ? 'cubic-bezier(.24, .44, .43, 1)' : 'cubic-bezier(.16, .72, .24, 1)';
+        animate(recordFrame, [{transform: compact}, {transform: full}], {direction, easing});
+        animate(recordFrame, [{opacity: 0}, {opacity: 1, offset: .16}, {opacity: 1}], {direction});
+      }
+      animate(recordLeaf, leafFrames, {direction: backwards ? 'reverse' : 'normal'});
+      animate(recordTurn, [
+        {opacity: 1},
+        {opacity: 1, offset: .72},
+        {opacity: 0}
+      ], {direction: closing ? 'reverse' : 'normal'});
+      animate(recordShadow, [{opacity: 0}, {opacity: .57, offset: .53}, {opacity: 0}]);
+      for (const element of recordContent) {
+        animate(element, closing
+          ? [{opacity: 1, easing: 'ease-in'}, {opacity: 0, offset: .32}, {opacity: 0}]
+          : [{opacity: 0}, {opacity: 0, offset: .4, easing: 'ease-out'}, {opacity: 1}]);
+      }
+      await Promise.allSettled(animations.map((animation) => animation.finished));
+    } finally {
+      recordTurn.hidden = true;
+      animations.forEach((animation) => animation.cancel());
+      recordFrame.style.removeProperty('transform-origin');
+      recordDialog.style.removeProperty('--record-duration');
+      delete recordDialog.dataset.motion;
+      recordContent.forEach((element) => { element.inert = false; });
     }
   };
 })();
