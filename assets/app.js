@@ -89,6 +89,9 @@ function render() {
   const query = $('#searchInput').value.trim();
   const status = $('#statusFilter').value;
   const court = $('#courtFilter').value;
+  for (const button of $('#courtOverviewList').querySelectorAll('[data-court]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.court === court));
+  }
   const start = $('#startDate').value;
   const end = $('#endDate').value;
   const sort = $('#sortOrder').value;
@@ -226,9 +229,17 @@ function renderSummary() {
 function renderCourts() {
   const field = $('#courtFilter');
   const selected = field.value;
-  const courts = [...new Set(entries.map((entry) => entry.court_name))].sort((a, b) => a.localeCompare(b));
+  const totals = new Map();
+  for (const {court_name: court} of entries) totals.set(court, (totals.get(court) || 0) + 1);
+  const courts = [...totals.keys()].sort((a, b) => a.localeCompare(b));
   field.replaceChildren(new Option('All courts', ''), ...courts.map((court) => new Option(court, court)));
   field.value = courts.includes(selected) ? selected : '';
+  const busiest = courts.sort((a, b) => totals.get(b) - totals.get(a)).slice(0, 4);
+  $('#courtOverview').hidden = !busiest.length;
+  $('#courtOverviewList').innerHTML = busiest.map((court) => `<li>
+    <button type="button" class="court-shortcut" data-court="${escapeHtml(court)}" aria-pressed="false">
+      <span>${escapeHtml(court)}</span><span class="court-count">${number.format(totals.get(court))}</span>
+    </button></li>`).join('');
 }
 
 async function loadEntries() {
@@ -515,6 +526,13 @@ $('#changeLawyerBtn').addEventListener('click', async () => {
 $('#showCalendar').addEventListener('click', () => setCalendarVisible(true));
 $('#showRegister').addEventListener('click', () => setCalendarVisible(false));
 $('#printDocket').addEventListener('click', printDailyDocket);
+$('#courtOverviewList').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-court]');
+  if (!button) return;
+  const field = $('#courtFilter');
+  field.value = field.value === button.dataset.court ? '' : button.dataset.court;
+  field.dispatchEvent(new Event('change'));
+});
 for (const id of [...filters, 'sortOrder']) {
   $('#' + id).addEventListener(id === 'searchInput' ? 'input' : 'change', () => {
     page = 1;
