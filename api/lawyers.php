@@ -42,7 +42,9 @@ if (($input['demo'] ?? false) !== true) {
     respond(['lawyer' => $_SESSION['lawyer']]);
 }
 $demoName = 'Demo · Adv. Mira Rao';
-if (isset($_SESSION['demo_entries'])) respond(['lawyer' => ['name' => $demoName]]);
+if (isset($_SESSION['demo_sample'])) {
+    respond(['lawyer' => ['name' => $demoName], 'entries' => $_SESSION['demo_sample']]);
+}
 
 try {
     $pdo = db();
@@ -56,9 +58,8 @@ try {
     $find->execute([$id]);
     $entries = $find->fetchAll();
     $pdo->commit();
-    $_SESSION['demo_entries'] = array_column($entries, null, 'id');
-    $_SESSION['demo_next_id'] = $entries ? max(array_column($entries, 'id')) + 1 : 1;
-    respond(['lawyer' => ['name' => $demoName]]);
+    $_SESSION['demo_sample'] = $entries;
+    respond(['lawyer' => ['name' => $demoName], 'entries' => $entries]);
 } catch (Throwable $error) {
     if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
     respond(['error' => 'Could not open the diary. Check the MySQL connection and database setup.'], 500);

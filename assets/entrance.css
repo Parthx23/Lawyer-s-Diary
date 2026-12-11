@@ -28,6 +28,8 @@
   font-style: italic;
   font-display: swap;
 }
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
 body:not(.diary-open) { background: var(--cover-dark); }
 
 .skip-link {
@@ -43,6 +45,7 @@ body:not(.diary-open) { background: var(--cover-dark); }
 .skip-link:focus { translate: 0; }
 
 #landing {
+  --entry-art: url("collage/sign-in-architecture.webp");
   --stage-gutter: clamp(24px, 5.7vw, 100px);
   --scene-ink: #fff2dc;
   --scene-muted: #ead7c1;
@@ -59,40 +62,80 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
   margin-bottom: -100svh;
   overflow: clip;
   pointer-events: none;
-  background: url("collage/paper-grain.webp"), #8b6b51;
+  background: radial-gradient(ellipse at 86% 15%, #75464b77, transparent 61%),
+    linear-gradient(112deg, #2d171ee8, #4b2931be), url("collage/paper-grain.webp") #452530;
+}
+.cover-art { position: absolute; inset: 0; }
+.cover-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("collage/architectural-signin.webp") center 30% / cover no-repeat;
+  filter: sepia(.4) saturate(.52);
+  mask-image: linear-gradient(90deg, transparent 6%, #0008 38%, #000 77%);
+  opacity: var(--cover-edge-opacity, 0);
 }
 .postcard-canvas {
   position: absolute;
-  top: 50%;
+  bottom: 0;
   left: 50%;
-  width: max(100%, calc(100svh * 1308 / 736));
+  width: clamp(87vw, calc(92svh * 1308 / 736), 106vw);
   aspect-ratio: 1308 / 736;
-  translate: -50% -50%;
+  translate: -50% 0;
+  filter: sepia(.14) saturate(.82) brightness(.82) contrast(1.1);
+  mask-image: linear-gradient(0deg, #0009, #000 12%);
 }
-.postcard-plate, .postcard-assemblage { position: absolute; inset: 0; width: 100%; height: 100%; }
-.postcard-plate { z-index: 1; }
-.postcard-plate img { display: block; width: 100%; height: 100%; }
+.entry-art {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+}
+.entry-art::before, .entry-art::after, #landing:not([data-assembly]) .entry-chapter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, #3b212aa8, #573a324d 51%, #301c2873),
+    var(--entry-art) center / contain no-repeat;
+}
+.entry-art::after {
+  inset: 50% auto auto 50%;
+  width: min(100%, calc(100svh * 1672 / 941));
+  aspect-ratio: 1672 / 941;
+  translate: -50% -50%;
+  mask-image: linear-gradient(0deg, transparent, #000 9%, #000 91%, transparent),
+    linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-composite: intersect;
+}
+.entry-art::before {
+  background-size: auto, cover;
+  filter: blur(25px) brightness(.77);
+  scale: 1.10;
+}
+#landing:not([data-assembly]) .entry-chapter { position: relative; isolation: isolate; }
+#landing:not([data-assembly]) .entry-chapter::before { z-index: -1; }
+.postcard-assemblage { position: absolute; inset: 0; }
 .postcard-assemblage { display: none; }
 #landing[data-assembly] .postcard-assemblage { display: block; visibility: hidden; }
 .postcard-piece {
   position: absolute;
   display: block;
   left: var(--fragment-x);
-  top: var(--fragment-y);
+  bottom: var(--fragment-bottom);
   width: var(--fragment-width);
   height: auto;
-  filter: drop-shadow(0 4px 3px #29151554);
+  filter: drop-shadow(0 2px 1px #2b1918) drop-shadow(0 6px 12px #2410179c);
 }
 .landing-shade {
   position: absolute;
   inset: 0;
   z-index: 2;
   background: linear-gradient(90deg, #241018eb, #30151dc2 30%, #27101742 56%, #2110120f 82%),
-    linear-gradient(0deg, #221119c4, transparent 22%);
+    linear-gradient(0deg, #221119c4, transparent 25%, #30151d28 68%, #30151da8);
 }
 .court-cover { --stage-height: max(570px, 100svh); color: var(--linen); }
-.court-cover[data-assembly] { min-height: calc(var(--stage-height) + 175svh); }
-.court-cover[data-assembly] .court-poster { position: sticky; top: 0; }
+.court-cover[data-assembly] { min-height: calc(var(--stage-height) * 1.72 + 215svh); }
+.court-cover[data-assembly] .court-poster { position: sticky; top: 0; z-index: 4; }
 .court-poster {
   position: relative;
   isolation: isolate;
@@ -155,35 +198,15 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
   min-height: var(--stage-height);
   overflow: clip;
 }
-.cover-print {
+.cover-opening {
   position: absolute;
-  z-index: 1;
-  top: 49%;
-  right: max(9%, var(--stage-gutter));
-  width: min(38vw, 69svh, 620px);
-  translate: 0 -50%;
-  rotate: -5deg;
-  isolation: isolate;
+  inset: 0;
+  background: linear-gradient(90deg, #34201922, transparent 48%, #44292020),
+    url("collage/diary-opening-bottom.webp") center / cover no-repeat;
+  pointer-events: none;
 }
-.cover-print::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 3% -2% -4% 3%;
-  rotate: 9deg;
-  background: #a98a66 url("collage/paper-grain.webp");
-  box-shadow: 0 5px 16px #210d19a3;
-}
-.cover-print img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 6 / 5;
-  object-fit: cover;
-  object-position: 58% center;
-  border: clamp(7px, .9vw, 15px) solid #e9d8b9;
-  border-bottom-width: clamp(10px, 1.5vw, 22px);
-  box-shadow: 0 2px 5px #1909148a, 0 23px 48px #160b1284;
+#landing:not([data-assembly]) .cover-opening {
+  opacity: .22;
 }
 .cover-type {
   position: absolute;
@@ -193,14 +216,15 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
   max-width: 42%;
 }
 .cover-type h1 {
+  position: relative;
   display: grid;
   margin-inline-start: -.055em;
-  color: var(--scene-ink);
+  color: var(--cover-title-color, var(--scene-ink));
   font-size: clamp(4rem, 8.3vw, 9.5rem);
   font-weight: 500;
   line-height: .88;
   letter-spacing: -.075em;
-  text-shadow: 0 .04em .4em #170b10a6;
+  text-shadow: 0 1px 2px var(--cover-title-edge, transparent), 0 .04em .4em var(--cover-title-shadow, #170b10a6);
 }
 .cover-type em { margin-top: .065em; padding-bottom: .11em; font-weight: inherit; }
 .cover-title-line { position: relative; width: max-content; }
@@ -208,8 +232,8 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
 .cover-title-typed {
   position: absolute;
   inset: 0 auto auto 0;
-  color: var(--scene-ink);
-  text-shadow: 0 .04em .4em #170b10a6;
+  color: var(--cover-title-color, var(--scene-ink));
+  text-shadow: 0 1px 2px var(--cover-title-edge, transparent), 0 .04em .4em var(--cover-title-shadow, #170b10a6);
   white-space: nowrap;
 }
 .cover-title-typed[data-caret]::after {
@@ -258,6 +282,13 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
   width: min(46%, 670px);
   translate: -50% 0;
 }
+#landing[data-assembly] .justice-media {
+  --statue-reveal: 0px;
+  --statue-feather: clamp(24px, 10%, 72px);
+  mask-image: linear-gradient(to bottom,
+    #000 calc(var(--statue-reveal) - var(--statue-feather)),
+    transparent var(--statue-reveal));
+}
 .justice-media img, .justice-media canvas {
   position: absolute;
   inset: 0;
@@ -265,7 +296,10 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 9px 17px #1c111a57);
+  filter: brightness(.76) contrast(1.14) sepia(.22) url("#justice-detail")
+    drop-shadow(1px -1px 0 #c7a78370)
+    drop-shadow(0 3px 2px #26151be0)
+    drop-shadow(0 10px 18px #1c111a80);
 }
 .justice-media canvas { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
@@ -281,19 +315,17 @@ html.lenis.lenis-smooth { scroll-behavior: auto !important; }
 @media (max-width: 720px) {
   #landing { --stage-gutter: clamp(19px, 5vw, 36px); }
   .court-cover { --stage-height: max(590px, 100svh); }
-  .postcard-canvas { width: max(100svh, calc(100vw * 1308 / 736)); rotate: 90deg; }
+  .cover-opening { background-position: center, center bottom; }
+  .postcard-canvas { width: 161vw; left: 48%; }
+  .entry-art::after { top: 24%; width: 136%; }
+  .entry-art::before { filter: blur(9px) brightness(.65); }
+
   .landing-shade {
     background: linear-gradient(0deg, #221119a6, transparent 27%, transparent 40%, #231019c9 66%, #2210189d),
       linear-gradient(90deg, #24121a80, transparent 85%);
   }
   .cover-type { top: 13.5%; max-width: 85%; }
   .cover-type h1 { font-size: clamp(2.75rem, 14.1vw, 6.4rem); }
-  .cover-print {
-    top: 68%;
-    right: 17%;
-    width: min(66vw, 42svh, 350px);
-  }
-  .cover-print img { aspect-ratio: 5 / 4; }
   .court-session { margin-bottom: 12px; font-size: .72rem; }
   .cover-description { margin-top: 9px; }
   .cover-scroll { padding-inline: 10px; border: 1px solid #f3ead855; background: #301419eb; }

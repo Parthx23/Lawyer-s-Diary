@@ -4,7 +4,9 @@ const $ = (selector) => document.querySelector(selector);
 const csrfToken = $('meta[name="csrf-token"]').content;
 const form = $('#entryForm');
 const entryDialog = $('#entryDialog');
-const recordDialog = $('#recordDialog');
+const workspace = $('#workspace');
+const recordView = $('#recordView');
+const diaryDashboard = $('#diaryDashboard');
 const filters = ['searchInput', 'statusFilter', 'courtFilter', 'startDate', 'endDate'];
 const number = new Intl.NumberFormat();
 const fullDate = new Intl.DateTimeFormat(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
@@ -12,12 +14,15 @@ const shortMonth = new Intl.DateTimeFormat(undefined, {month: 'short'});
 const timeFormat = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit'});
 let currentLawyer = null;
 let activeDiaryIsDemo = false;
+let demoEntries = null;
+let nextDemoId = 1;
 let entries = [];
 let page = 1;
 let loadState = 'loading';
 let loadRequest;
 let selectedRecord;
 let recordTrigger;
+let diaryScrollPosition = 0;
 let busy = false;
 let turningDiary = false;
 let turningRecord = false;
@@ -238,9 +243,11 @@ async function loadEntries() {
   }
 
   try {
-    const data = await request(diaryEntriesUrl(), null, controller.signal);
+    const hearings = activeDiaryIsDemo
+      ? [...demoEntries].sort((a, b) => compareDates(a, b) || a.id - b.id)
+      : (await request(API, null, controller.signal)).entries;
     if (controller.signal.aborted) return;
-    entries = data.entries.map((entry) => ({
+    entries = hearings.map((entry) => ({
       ...entry,
       searchText: [entry.client_name, entry.case_title, entry.case_number, entry.court_name, entry.notes].join(' ').toLocaleLowerCase()
     }));
@@ -267,6 +274,26 @@ function diaryEntriesUrl() {
   return activeDiaryIsDemo ? API + '?demo=1' : API;
 }
 
+async function changeHearing(values) {
+  const demo = activeDiaryIsDemo;
+  const data = await request(diaryEntriesUrl(), values);
+  if (!demo) return data;
+
+  // Keep demo changes in this page so reloads and other tabs start with the sample hearings.
+  if (values.action === 'create') {
+    demoEntries.push({...data.entry, id: nextDemoId++, case_number: data.entry.case_number ?? ''});
+  } else {
+    const index = demoEntries.findIndex((entry) => Number(entry.id) === Number(values.id));
+    if (index === -1) throw new Error('Hearing not found.');
+    if (values.action === 'delete') demoEntries.splice(index, 1);
+    else {
+      const {id, case_number} = demoEntries[index];
+      demoEntries[index] = {...data.entry, id, case_number: data.entry.case_number ?? case_number};
+    }
+  }
+  return data;
+}
+
 async function openDiary(values) {
   if (turningDiary) return;
   turningDiary = true;
@@ -286,6 +313,10 @@ async function openDiary(values) {
       if (error) throw error;
       currentLawyer = data.lawyer;
       activeDiaryIsDemo = Boolean(values.demo);
+      if (activeDiaryIsDemo && demoEntries === null) {
+        demoEntries = data.entries;
+        nextDemoId = Math.max(0, ...demoEntries.map((entry) => Number(entry.id))) + 1;
+      }
       $('#welcomeName').textContent = currentLawyer.name;
       document.dispatchEvent(new Event('diary:opening'));
       $('#landing').hidden = true;
@@ -306,19 +337,49 @@ async function openDiary(values) {
   }
 }
 
-async function openRecord(event) {
+function openRecord(event) {
   const button = event.target.closest('[data-view]');
-  if (!button || turningRecord || busy) return;
-  const index = entries.findIndex((entry) => String(entry.id) === button.dataset.view);
-  if (index === -1) return;
-  const opening = !recordDialog.open;
-  const source = opening ? button.getBoundingClientRect() : null;
+  if (button) showRecord(entries.findIndex((entry) => String(entry.id) === button.dataset.view), button);
+}
+
+async function showRecord(index, trigger) {
+  if (!entries[index] || turningRecord || busy) return;
+  const opening = recordView.hidden;
   const backwards = !opening && index < entries.indexOf(selectedRecord);
+  const outgoingPages = opening ? [] : Array.from(recordView.querySelectorAll('.record-page'), page => page.cloneNode(true));
   if (opening) {
-    recordTrigger = button;
+    recordTrigger = trigger;
+    diaryScrollPosition = window.scrollY;
+    diaryDashboard.inert = true;
     $('#recordBackLabel').textContent = calendarVisible ? 'Back to calendar' : 'Back to register';
   }
+  renderRecord(index);
+  recordView.hidden = false;
+  recordView.inert = true;
+  if (matchMedia('(max-width: 880px)').matches) {
+    $('#workspace').scrollIntoView({block: 'start', behavior: 'instant'});
+  }
+  turningRecord = true;
+  try {
+    await window.playRecordTurn({opening, backwards, outgoingPages});
+  } finally {
+    if (opening) diaryDashboard.hidden = true;
+    recordView.inert = false;
+    turningRecord = false;
+    $('#skipLink').setAttribute('href', '#recordTitle');
+    $('#skipLink').textContent = 'Skip to case';
+    $('#recordTitle').focus();
+  }
+}
+
+function renderRecord(index) {
   selectedRecord = entries[index];
+  $('#recordLeftPage').textContent = 'Page ' + number.format(index * 2 + 1);
+  $('#recordRightPage').textContent = 'Page ' + number.format(index * 2 + 2);
+  const previousRecord = $('#previousRecord');
+  previousRecord.disabled = false;
+  previousRecord.setAttribute('aria-label', index === 0 ? $('#recordBackLabel').textContent : 'Previous hearing pages');
+  $('#nextRecord').disabled = index === entries.length - 1;
   $('#recordNumber').textContent = 'Hearing #' + selectedRecord.id;
   $('#recordTitle').textContent = selectedRecord.case_title;
   const details = [
@@ -335,31 +396,32 @@ async function openRecord(event) {
   window.caseFiles.open(selectedRecord.id, activeDiaryIsDemo);
   renderMatterHistory();
   showError('#recordError');
-  if (opening) recordDialog.showModal();
-  $('#recordScroll').scrollTop = 0;
-  turningRecord = true;
-  try {
-    await window.playRecordTurn({source, backwards});
-  } finally {
-    turningRecord = false;
-    $('#recordTitle').focus({preventScroll: true});
-  }
 }
 
 async function closeRecord() {
   if (turningRecord || busy) return;
   turningRecord = true;
+  diaryDashboard.hidden = false;
+  recordView.inert = true;
   try {
-    await window.playRecordTurn({
-      source: recordTrigger?.getBoundingClientRect(),
-      closing: true,
-      backwards: true
-    });
+    await window.playRecordTurn({closing: true, backwards: true});
   } finally {
-    recordDialog.close();
+    returnToDiary();
     turningRecord = false;
-    recordTrigger?.focus({preventScroll: true});
   }
+}
+
+function returnToDiary() {
+  recordView.hidden = true;
+  recordView.inert = false;
+  diaryDashboard.hidden = false;
+  diaryDashboard.inert = false;
+  window.caseFiles.close();
+  $('#skipLink').setAttribute('href', '#workspaceTitle');
+  $('#skipLink').textContent = 'Skip to diary';
+  window.scrollTo({top: diaryScrollPosition, behavior: 'instant'});
+  const trigger = recordTrigger?.isConnected ? recordTrigger : $('#searchInput');
+  trigger.focus({preventScroll: true});
 }
 
 function renderMatterHistory() {
@@ -531,34 +593,60 @@ $('#entriesBody').addEventListener('click', openRecord);
 $('#hearingCalendar').addEventListener('click', openRecord);
 $('#nextHearings').addEventListener('click', openRecord);
 $('#historyList').addEventListener('click', openRecord);
+$('#previousRecord').addEventListener('click', () => {
+  const index = entries.indexOf(selectedRecord);
+  if (index === 0) closeRecord();
+  else if (index > 0) showRecord(index - 1);
+});
+$('#nextRecord').addEventListener('click', () => {
+  const index = entries.indexOf(selectedRecord);
+  if (index >= 0) showRecord(index + 1);
+});
 $('#addEntryBtn').addEventListener('click', () => openForm());
 $('#closeRecord').addEventListener('click', closeRecord);
 $('#closeModal').addEventListener('click', () => entryDialog.close());
 $('#cancelModal').addEventListener('click', () => entryDialog.close());
-recordDialog.addEventListener('cancel', (event) => {
+recordView.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeRecord();
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  if (workspace.hidden || turningDiary || entryDialog.open || event.defaultPrevented || event.isComposing
+    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const target = event.target;
+  if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return;
+
+  if (recordView.hidden) {
+    if (event.key !== 'ArrowRight' || !entries.length || busy || turningRecord) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    const hearing = target instanceof Element ? target.closest('[data-view]') : null;
+    const index = hearing ? entries.findIndex((entry) => String(entry.id) === hearing.dataset.view) : 0;
+    showRecord(index, hearing ?? $('#workspaceTitle'));
+    return;
+  }
+
   event.preventDefault();
-  closeRecord();
+  if (!event.repeat) $(event.key === 'ArrowLeft' ? '#previousRecord' : '#nextRecord').click();
 });
 entryDialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
 $('#editRecord').addEventListener('click', () => {
-  recordDialog.close();
-  recordTrigger?.focus();
   openForm(selectedRecord);
 });
 $('#scheduleNext').addEventListener('click', () => {
-  recordDialog.close();
-  recordTrigger?.focus();
   openForm(selectedRecord, true);
 });
 $('#deleteRecord').addEventListener('click', async () => {
   if (!confirm('Delete this hearing from the diary?')) return;
   setBusy(true);
   try {
-    const data = await request(diaryEntriesUrl(), {action: 'delete', id: selectedRecord.id});
-    recordDialog.close();
+    const data = await changeHearing({action: 'delete', id: selectedRecord.id});
     toast(data.message);
     await loadEntries();
-    $('#searchInput').focus();
+    returnToDiary();
   } catch (error) {
     showError('#recordError', error.message);
   } finally {
@@ -578,11 +666,21 @@ form.addEventListener('submit', async (event) => {
   showError('#formError');
 
   try {
-    const data = await request(diaryEntriesUrl(), file ? payload : Object.fromEntries(payload));
+    const data = await changeHearing(file ? payload : Object.fromEntries(payload));
+    const returnToCase = !recordView.hidden;
+    await loadEntries();
+    if (returnToCase) {
+      const index = entries.findIndex((entry) => entry.id === selectedRecord.id);
+      if (index >= 0) renderRecord(index);
+      else {
+        $('#previousRecord').disabled = true;
+        $('#nextRecord').disabled = true;
+      }
+    }
     entryDialog.close();
     toast(data.message);
-    await loadEntries();
-    if (!$('#workspace').hidden) (editing ? $('#searchInput') : $('#addEntryBtn')).focus();
+    if (returnToCase) $('#recordTitle').focus({preventScroll: true});
+    else if (!$('#workspace').hidden) $('#addEntryBtn').focus();
   } catch (error) {
     showError('#formError', error.message);
   } finally {

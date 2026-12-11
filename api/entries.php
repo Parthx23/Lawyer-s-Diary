@@ -8,17 +8,14 @@ if (!in_array($method, ['GET', 'POST'], true)) respond(['error' => 'Method not a
 $demo = ($_GET['demo'] ?? '') === '1';
 $lawyerId = $_SESSION['lawyer']['id'] ?? null;
 $multipart = $method === 'POST' && str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data;');
-if ($demo ? !isset($_SESSION['demo_entries']) : !$lawyerId) {
+if ($demo ? !isset($_SESSION['demo_sample']) : !$lawyerId) {
     respond(['error' => $demo ? 'Open the demo diary first.' : 'Sign in with Google to access your diary.'], 401);
 }
 
 try {
     if ($method === 'GET') {
         if ($demo) {
-            $entries = array_values($_SESSION['demo_entries']);
-            usort($entries, static fn ($a, $b) => [$a['hearing_date'], $a['hearing_time'], $a['id']]
-                <=> [$b['hearing_date'], $b['hearing_time'], $b['id']]);
-            respond(['entries' => $entries]);
+            respond(['entries' => $_SESSION['demo_sample']]);
         }
         session_write_close();
         $statement = db()->prepare('SELECT id, client_name, case_title, case_number, court_name, hearing_date, hearing_time, status, notes FROM diary_entries WHERE lawyer_id = ? ORDER BY hearing_date, hearing_time, id');
@@ -45,10 +42,7 @@ try {
     }
 
     if ($action === 'delete') {
-        if ($demo) {
-            if (!isset($_SESSION['demo_entries'][$id])) respond(['error' => 'Hearing not found.'], 404);
-            unset($_SESSION['demo_entries'][$id]);
-        } else {
+        if (!$demo) {
             $statement = $pdo->prepare('DELETE FROM diary_entries WHERE id = ? AND lawyer_id = ?');
             $statement->execute([$id, $lawyerId]);
             if ($statement->rowCount() === 0) respond(['error' => 'Hearing not found.'], 404);
@@ -92,11 +86,9 @@ try {
     ];
 
     if ($demo) {
-        if ($action === 'update' && !isset($_SESSION['demo_entries'][$id])) respond(['error' => 'Hearing not found.'], 404);
-        if ($action === 'create') $id = $_SESSION['demo_next_id']++;
-        $entry['case_number'] ??= $_SESSION['demo_entries'][$id]['case_number'] ?? '';
-        $_SESSION['demo_entries'][$id] = ['id' => $id] + $entry;
-    } elseif ($action === 'update') {
+        respond(['entry' => $entry, 'message' => $action === 'create' ? 'Hearing added.' : 'Hearing updated.']);
+    }
+    if ($action === 'update') {
         $statement = $pdo->prepare('UPDATE diary_entries SET client_name=?, case_title=?, court_name=?, hearing_date=?, hearing_time=?, status=?, notes=?, case_number=COALESCE(?,case_number) WHERE id=? AND lawyer_id=?');
         $statement->execute([...array_values($entry), $id, $lawyerId]);
         if ($statement->rowCount() === 0) {
@@ -122,13 +114,13 @@ try {
 } catch (Throwable $error) {
     if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
     if ($multipart && $error instanceof PDOException && $error->getCode() === '42S02') {
-        respond(['error' => 'Case file storage needs the upgrade_case_files.sql database migration.'], 503);
+        respond(['error' => 'Case file storage needs the database/migrations/upgrade_case_files.sql migration.'], 503);
     }
     if ($error instanceof PDOException && (int)($error->errorInfo[1] ?? 0) === 1451) {
         respond(['error' => 'Remove the files attached to this hearing before deleting it.'], 409);
     }
     if ($error instanceof PDOException && $error->getCode() === '42S22') {
-        respond(['error' => 'Update the diary database by importing upgrade_case_numbers.sql.'], 500);
+        respond(['error' => 'Update the diary database by importing database/migrations/upgrade_case_numbers.sql.'], 500);
     }
     respond(['error' => 'Could not complete the request. Check the database connection.'], 500);
 }

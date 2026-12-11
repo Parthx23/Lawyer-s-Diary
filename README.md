@@ -14,12 +14,43 @@ A small PHP and MySQL project for keeping court hearings in a diary. Google sign
 - Browse a monthly hearing calendar and print a selected day’s docket
 - Search by case number, view other hearings in the matter, and schedule its next date
 - Attach, download, and remove private JPG, PNG, WebP, PDF, and Word (.docx) files up to 2 MB per file
-- Open a demo diary with 12 sample records from MySQL and make edits in the current browser session
+- Open a demo diary with 12 sample records from MySQL. Refresh the page to restore the sample records.
 - Prepared MySQL queries with PDO
 
 ## Technology
 
 PHP 8.1+, MySQL or MariaDB, HTML5, CSS3, Fetch API, GSAP, and Lenis. File uploads use PHP Fileinfo, and Word documents also use the PHP ZIP extension. In XAMPP, enable `extension=zip` in `php.ini` and restart the server if needed.
+
+## Restart the bundled local server on Windows
+
+In the parent workspace, `Lawyer-s-Diary` holds the app and `.diary-runtime` holds PHP, MariaDB, and the existing database. Open [the local diary](http://127.0.0.1:8012/) and choose **Open demo diary**. A fresh demo session reads the sample hearings from MariaDB.
+
+If the diary fails to open, check for listeners on ports `3307` and `8012` in PowerShell:
+
+```powershell
+Test-NetConnection 127.0.0.1 -Port 3307 -InformationLevel Quiet
+Test-NetConnection 127.0.0.1 -Port 8012 -InformationLevel Quiet
+```
+
+If port `3307` returns `False`, run this from PowerShell in the parent workspace and wait for MariaDB to be ready for connections. Keep the window open.
+
+```powershell
+$diaryRuntime = (Resolve-Path -LiteralPath '.diary-runtime').Path
+$diaryMariaDb = Join-Path $diaryRuntime 'mariadb-11.4.9-winx64'
+& "$diaryMariaDb\bin\mariadbd.exe" "--defaults-file=$diaryRuntime\db\my.ini" "--basedir=$diaryMariaDb" --bind-address=127.0.0.1 --console
+```
+
+If port `8012` returns `False`, run this in a second PowerShell window in the same parent workspace and keep it open while using the diary:
+
+```powershell
+$diaryRuntime = (Resolve-Path -LiteralPath '.diary-runtime').Path
+$diaryApp = (Resolve-Path -LiteralPath 'Lawyer-s-Diary').Path
+& "$diaryRuntime\php.exe" -d "extension_dir=$diaryRuntime\ext" -d extension=pdo_mysql `
+  -d extension=mbstring -d extension=fileinfo -d extension=zip -d extension=curl `
+  -d "session.save_path=$diaryRuntime\sessions" -S 127.0.0.1:8012 -t $diaryApp
+```
+
+Restarting MariaDB uses the existing data directory. Reserve `database/database.sql` for a new installation. If both ports respond and the diary still reports a connection error, compare the database host, port, name, and credentials in `config.php` with the running instance. If the demo opens and Google sign-in is disabled, follow [Enable Google sign-in locally](#enable-google-sign-in-locally).
 
 ## Run with XAMPP
 
@@ -27,7 +58,7 @@ PHP 8.1+, MySQL or MariaDB, HTML5, CSS3, Fetch API, GSAP, and Lenis. File upload
 
 1. Start Apache and MySQL in the XAMPP Control Panel.
 2. Copy this folder to `C:\xampp\htdocs\lawyers-diary`.
-3. In phpMyAdmin, import `database.sql`.
+3. In phpMyAdmin, import `database/database.sql`.
 4. Check the database host, port, user, and password in `config.php`.
 5. Open `http://localhost/lawyers-diary/`.
 
@@ -37,10 +68,10 @@ To keep existing diary entries, do this once:
 
 1. Copy the updated project files into `C:\xampp\htdocs\lawyers-diary`.
 2. Open phpMyAdmin and select the `lawyers_diary` database.
-3. Import `upgrade_multi_lawyer.sql` once if the database predates the `lawyers` table.
+3. In `database/migrations/`, apply the upgrades the database is missing. Start with `upgrade_multi_lawyer.sql` if it predates the `lawyers` table.
 4. Import `upgrade_case_numbers.sql` if the database predates case numbers.
-5. Import `upgrade_google_auth.sql`.
-6. Import `upgrade_case_files.sql` to add attachment storage.
+5. Import `upgrade_google_auth.sql` if the `google_accounts` table is missing.
+6. Import `upgrade_case_files.sql` if the `case_files` table is missing.
 
 `config.php` currently uses port `3307`. Set `DB_PORT` to the port shown for MySQL in your XAMPP Control Panel and keep the database credentials that work on your computer.
 
@@ -64,7 +95,7 @@ The Google upgrade leaves all existing hearing rows in place. An account’s fir
 ## Update the InfinityFree site
 
 1. In the InfinityFree dashboard, select the hosting account for `lawyersdiary.xo.je`. Download a copy of the live files and export the live database in phpMyAdmin.
-2. In phpMyAdmin, select the existing database used by the live site. Apply any missing upgrades in order with `upgrade_case_numbers.sql`, `upgrade_google_auth.sql`, and `upgrade_case_files.sql`. These scripts apply to the database currently selected. If the database still predates multiple diaries, apply `upgrade_multi_lawyer.sql` first with its `USE` statement set to the live database name.
+2. In phpMyAdmin, select the existing database used by the live site. In `database/migrations/`, apply any missing upgrades in order with `upgrade_case_numbers.sql`, `upgrade_google_auth.sql`, and `upgrade_case_files.sql`. These scripts apply to the database currently selected. If the database still predates multiple diaries, apply `upgrade_multi_lawyer.sql` first with its `USE` statement set to the live database name.
 3. Upload `index.php` and the `api/`, `auth/`, and `assets/` folders into the site's `htdocs`. Keep the existing hosted `config.php`, which contains the live database connection. Keep SQL and backup files on your computer.
 4. In Google Auth Platform, add `https://lawyersdiary.xo.je/auth/callback.php` to the web client's authorized redirect URIs. In the hosted `config.php`, add the constants below inside the existing PHP block. Enter the actual client ID and secret only in the host's configuration.
 
@@ -80,8 +111,8 @@ The Google upgrade leaves all existing hearing rows in place. An account’s fir
 
 - `index.php` — closed diary cover and hearing dashboard
 - `config.php` — PDO connection settings
-- `database.sql` — database schema and sample data for a new installation
-- `upgrade_multi_lawyer.sql` — one-time upgrade for an existing installation
+- `database/database.sql` — database schema and sample data for a new installation
+- `database/migrations/` — upgrades for existing installations
 - `auth/` — Google sign-in, callback and sign-out
 - `api/lawyers.php` — open the signed-in diary or initialize the session’s demo
 - `api/entries.php` — list and change entries in the authorized diary
@@ -107,7 +138,7 @@ The server reads the authorized diary’s ID from its PHP session and scopes pri
 3. `api/entries.php` loads that lawyer's hearing rows from MySQL and returns them as JSON.
 4. The browser keeps those rows in memory. Each row must pass every selected filter. Search is case-insensitive and each word must appear in the client, case, case number, court, or notes. The date range includes both endpoints.
 5. JavaScript sorts the matches and displays up to six per page. The match count updates as you change filters.
-6. Add, edit, or delete actions send JSON with Fetch. PHP saves private hearings to MySQL and demo edits to the current session, then the browser fetches the updated diary.
+6. Add, edit, or delete actions send JSON with Fetch. PHP writes private hearings to MySQL. Demo changes live in the current page until it is refreshed.
 
 ## Presentation walkthrough
 
@@ -115,7 +146,7 @@ The server reads the authorized diary’s ID from its PHP session and scopes pri
 2. Search for **Mehta** to show 3 of 12 hearings. Select **Upcoming** to narrow that to 1 of 12, then select **City Civil Court**. The active filters are visible above the table and can be removed individually.
 3. Open the matching record to show its hearing date and notes. Try searching for **survey report** to demonstrate that the search also checks notes.
 4. Change the search and watch the match count update. MySQL selects the active lawyer's records, PHP returns them in one JSON response, and the browser applies the filters without another database request.
-5. Clear the filters, add a hearing, and reopen the demo diary in the same browser session to see the new record.
+5. Clear the filters and add a hearing. Refresh and open the demo again to see the original sample hearings.
 6. Open **Calendar** and choose a date with a hearing count. Show the daily docket and **Print docket**, then open a hearing in case **CS 104/2026** to show the matter history and **Schedule next hearing**.
 
 ## Viva points

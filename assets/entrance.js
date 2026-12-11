@@ -14,7 +14,8 @@
   const audio = document.querySelector('#landingAudio');
   const title = document.querySelector('#coverTitle');
   const titleLines = [...title.querySelectorAll('.cover-title-line')];
-  const coverPrint = cover.querySelector('.cover-print img');
+  const scene = cover.querySelector('.court-scene');
+  const introDistance = () => scene.offsetHeight * .72;
   const pieces = [...landing.querySelectorAll('.postcard-piece')];
   const skipLink = document.querySelector('#skipLink');
   const {gsap, ScrollTrigger, Lenis} = window;
@@ -140,22 +141,60 @@
     gsap.ticker.add(tick);
   }
 
+  function fingertipsOffset() {
+    const fit = Math.min(justice.offsetWidth / canvas.width, justice.offsetHeight / canvas.height);
+    const frameTop = (justice.offsetHeight - canvas.height * fit) / 2;
+    return (frameTop + 43 * fit) + 'px';
+  }
+
   function onPage() {
     if (landing.hidden || reducedMotion.matches || !gsap || !ScrollTrigger) return;
     gsap.registerPlugin(ScrollTrigger);
     landing.dataset.assembly = '';
     cover.dataset.assembly = '';
-    coverPrint.decode().then(loadPostcardPieces, loadPostcardPieces);
+    loadPostcardPieces();
     context = gsap.context(() => {
       orbit.progress = 0;
-      gsap.set('.postcard-plate', {opacity: .23});
       gsap.set('.justice-rail', {autoAlpha: 0});
-      const assembly = gsap.timeline({
-        defaults: {ease: 'power2.out'},
+      const opening = gsap.timeline({
+        defaults: {ease: 'sine.inOut'},
         scrollTrigger: {
-          trigger: cover, start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true,
+          trigger: cover, start: 'top top', end: () => '+=' + introDistance(),
+          scrub: true, invalidateOnRefresh: true
+        }
+      });
+      const titleY = () => scene.offsetHeight / 2 - title.parentElement.offsetTop - title.offsetTop - title.offsetHeight / 2;
+      opening.from(titleLines, {
+        x: (_, line) => scene.offsetWidth / 2 - title.parentElement.offsetLeft - title.offsetLeft - line.offsetLeft - line.offsetWidth / 2,
+        y: titleY,
+        duration: 1
+      }, 0)
+        .fromTo(title, {'--cover-title-color': '#362019', '--cover-title-shadow': '#38241a22'}, {
+          '--cover-title-color': '#fff2dc', '--cover-title-shadow': '#170b10a6', duration: .75
+        }, .10)
+        .fromTo(title, {'--cover-title-edge': '#30171100'}, {
+          '--cover-title-edge': '#301711b8', duration: .24, yoyo: true, repeat: 1
+        }, .26)
+        .to('.cover-opening', {opacity: 0, duration: .96}, .04)
+        .from(cover.querySelectorAll('.court-session, .cover-description'), {autoAlpha: 0, duration: .45}, .52)
+        .set('.postcard-assemblage', {visibility: 'visible'}, .20)
+        .to('.cover-art', {'--cover-edge-opacity': .32, duration: .60}, .24);
+      pieces.forEach((piece, index) => {
+        const start = .20 + index * .60 / pieces.length;
+        const travel = () => Math.min(innerHeight, 950) * Number(piece.dataset.rise);
+        const drift = () => Math.min(innerWidth, 1200) * Number(piece.dataset.drift) / 900;
+        opening.fromTo(piece, {
+          opacity: 0,
+          x: drift,
+          y: travel,
+          rotation: Number(piece.dataset.tilt)
+        }, {opacity: 1, x: 0, y: 0, rotation: 0, duration: .18, immediateRender: true}, start);
+      });
+      const statueReveal = gsap.timeline({
+        scrollTrigger: {
+          trigger: cover, start: () => 'top top-=' + introDistance(), end: 'bottom bottom',
+          scrub: true, invalidateOnRefresh: true,
           onUpdate: ({progress}) => {
-            if (progress > .04 && pieces[0].dataset.src) loadPostcardPieces();
             if (progress > .085 && typing) finishTyping();
             if (progress < .36 || prefetched || !painter) return;
             prefetched = true;
@@ -163,22 +202,14 @@
           }
         }
       });
-      assembly.to('.cover-print', {autoAlpha: 0, xPercent: -15, scale: 1.12, rotation: 5, duration: .15}, .035);
-      assembly.set('.postcard-assemblage', {visibility: 'visible'}, .09);
-      pieces.forEach((piece, index) => {
-        const start = .12 + index * .62 / pieces.length;
-        const travel = () => Math.min(innerHeight, 950) * Number(piece.dataset.rise);
-        const drift = () => Math.min(innerWidth, 1200) * Number(piece.dataset.drift) / 900;
-        assembly.fromTo(piece, {
-          opacity: .14,
-          x: () => narrow.matches ? travel() : drift(),
-          y: () => narrow.matches ? -drift() : travel(),
-          rotation: Number(piece.dataset.tilt)
-        }, {opacity: 1, x: 0, y: 0, rotation: 0, duration: .062, immediateRender: true}, start);
-      });
-      assembly.to('.postcard-plate', {opacity: 1, duration: .07}, .75)
-        .set('.postcard-assemblage', {visibility: 'hidden'}, .82)
-        .to('.justice-rail', {autoAlpha: 1, duration: .16}, .84);
+      statueReveal.to('.justice-rail', {autoAlpha: 1, duration: .12, ease: 'sine.out'}, .16)
+        .fromTo(justice, {
+          '--statue-reveal': fingertipsOffset
+        }, {
+          '--statue-reveal': () => justice.offsetHeight + 72 + 'px',
+          duration: .84,
+          ease: 'power2.out'
+        }, .16);
 
       gsap.to(orbit, {
         progress: 1,
@@ -195,11 +226,14 @@
         ease: 'none',
         scrollTrigger: {trigger: chapter, start: 'top bottom', end: 'top top', scrub: true, invalidateOnRefresh: true}
       });
-      gsap.to('.landing-shade', {
-        opacity: 0,
-        ease: 'none',
-        scrollTrigger: {trigger: chapter, start: 'top 67%', end: 'top top', scrub: true}
+      const entry = gsap.timeline({
+        defaults: {ease: 'sine.inOut'},
+        scrollTrigger: {trigger: chapter, start: 'top 125%', end: 'top top', scrub: true}
       });
+      entry.to('.entry-art', {opacity: 1}, 0)
+        .to('.cover-art', {opacity: 0}, 0)
+        .to('.landing-shade', {opacity: .36}, 0)
+        .from(chapter.querySelector('.shell'), {opacity: .55, y: 24}, 0);
     }, landing);
   }
 

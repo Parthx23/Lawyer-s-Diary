@@ -1,7 +1,6 @@
 (() => {
   const endpoint = 'api/case-files.php';
   const maxSize = 2 * 1024 * 1024;
-  const dialog = document.querySelector('#recordDialog');
   const form = document.querySelector('#caseFileForm');
   const input = document.querySelector('#caseFileInput');
   const upload = document.querySelector('#caseFileUpload');
@@ -105,13 +104,11 @@
     changeFile(data, selected, button);
   });
 
-  dialog.addEventListener('close', () => {
-    if (dialog.open) return;
-    selected = null;
-    request?.abort();
-  });
-
   window.caseFiles = {
+    close() {
+      selected = null;
+      request?.abort();
+    },
     open(id, demo) {
       selected = {id, demo};
       request?.abort();

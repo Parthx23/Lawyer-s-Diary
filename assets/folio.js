@@ -146,81 +146,184 @@
     }
   };
 
-  const recordDialog = document.querySelector('#recordDialog');
-  const recordFrame = recordDialog.querySelector('.record-frame');
-  const recordTurn = recordDialog.querySelector('#recordTurn');
-  const recordContent = Array.from(recordFrame.querySelectorAll('.record-toolbar .button, .record-page'));
+  const dashboard = document.querySelector('#diaryDashboard');
+  const dashboardRight = Array.from(dashboard.querySelectorAll(':scope > :is(.hero, .register)'));
+  const recordFrame = document.querySelector('#recordView');
+  const recordTurn = recordFrame.querySelector('#recordTurn');
+  const recordPages = Array.from(recordFrame.querySelectorAll('.record-page'));
+  const recordToolbar = recordFrame.querySelector('.record-toolbar');
   const recordLeaf = recordTurn.querySelector('.record-leaf');
+  const leafSections = Array.from(recordLeaf.querySelectorAll('.record-leaf-section'));
   const recordShadow = recordTurn.querySelector('.record-turn-shadow');
+  const underpage = recordTurn.querySelector('.record-underpage');
+  const pageAudio = document.querySelector('#pageTurnSound');
+  const hoverMotion = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  pageAudio.volume = .48;
 
-  const leafFrames = [
-    {offset: 0, transform: 'rotateY(-2deg) rotateZ(0deg)', easing: 'ease-in'},
-    {offset: .18, transform: 'rotateY(-10deg) rotateZ(-.6deg)', easing: 'cubic-bezier(.38, .02, .55, .95)'},
-    {offset: .54, transform: 'rotateY(-106deg) rotateZ(-2.2deg)', easing: 'cubic-bezier(.18, .63, .32, 1)'},
-    {offset: .91, transform: 'rotateY(-174deg) rotateZ(-.2deg)', easing: 'ease-out'},
-    {offset: 1, transform: 'rotateY(-177deg) rotateZ(0deg)'}
-  ];
+  function playPaperSound() {
+    pageAudio.currentTime = 0;
+    pageAudio.play().catch(() => {});
+  }
 
-  function recordZoom(source) {
-    const frame = recordFrame.getBoundingClientRect();
-    const visibleTop = Math.max(0, frame.top);
-    const visibleHeight = Math.min(innerHeight, frame.bottom) - visibleTop;
-    const centerX = frame.left + frame.width / 2;
-    const centerY = visibleTop + visibleHeight / 2;
-    const x = Math.min(innerWidth - 24, Math.max(24, source.left + source.width / 2));
-    const y = Math.min(innerHeight - 24, Math.max(24, source.top + source.height / 2));
-    const scale = Math.min(.28, Math.max(.1, (source.width * 1.15) / frame.width));
-    const tilt = x < centerX ? -4 : 4;
-    return {
-      transformOrigin: `50% ${centerY - frame.top}px`,
-      compact: `translate3d(${x - centerX}px, ${y - centerY}px, 0) scale(${scale}) rotate(${tilt}deg)`,
-      full: 'translate3d(0, 0, 0) scale(1) rotate(0deg)'
+  workspace.addEventListener('pointermove', (event) => {
+    if (!hoverMotion.matches || diary.hasAttribute('data-page-turn')) return;
+    const bounds = workspace.getBoundingClientRect();
+    const horizontal = (event.clientX - bounds.left) / bounds.width - .5;
+    const vertical = (event.clientY - bounds.top) / bounds.height - .5;
+    diary.style.setProperty('--diary-tilt-x', -vertical);
+    diary.style.setProperty('--diary-tilt-y', horizontal);
+    diary.style.setProperty('--diary-tilt-strength', Math.hypot(horizontal, vertical) * 4 + 'deg');
+  });
+
+  function pageTurnFrames(width) {
+    const shadow = [];
+    const sections = leafSections.map(() => []);
+    const sectionWidth = width / sections.length;
+    const samples = 44;
+    for (let sample = 0; sample <= samples; sample++) {
+      const offset = sample / samples;
+      const lift = Math.sin(Math.PI * offset);
+      let depth = 0;
+      let edge = 0;
+      let height = 0;
+      sections.forEach((frames, index) => {
+        const position = index / (sections.length - 1);
+        // The free edge leads the binding, and each strip starts at the preceding strip's edge.
+        const travel = offset - .08 * lift + .38 * position ** .8 * lift ** 1.25;
+        const angle = -180 * travel ** 2 * (3 - 2 * travel);
+        const radians = angle * Math.PI / 180;
+        const slope = -.032 * lift * position;
+        frames.push({offset, transform: `translate3d(${edge}px, ${height}px, ${depth}px) rotateY(${angle}deg) skewY(${Math.atan(slope)}rad)`});
+        edge += sectionWidth * Math.cos(radians);
+        depth -= sectionWidth * Math.sin(radians);
+        height += sectionWidth * slope;
+      });
+      shadow.push({offset, opacity: .65 * lift,
+        transform: `translateX(${edge * .76}px) scaleX(${.34 + 1.17 * lift})`});
+    }
+    return {sections, shadow};
+  }
+
+  function copyRecordPage(page) {
+    if (!page) return null;
+    const copy = page.cloneNode(true);
+    copy.removeAttribute('id');
+    copy.removeAttribute('aria-labelledby');
+    copy.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
+    return copy;
+  }
+
+  function dashboardPrint(compact, width) {
+    const sheet = document.createElement('div');
+    sheet.className = 'record-dashboard-print';
+    const print = copyRecordPage(dashboard);
+    print.querySelectorAll('[hidden], details:not([open]) > :not(summary)').forEach(element => element.remove());
+    if (!compact) {
+      print.querySelectorAll(':scope > :is(.diary-index, .diary-summary)').forEach(element => element.remove());
+      print.style.gridTemplateRows = getComputedStyle(dashboard).gridTemplateRows;
+    }
+    sheet.append(print);
+
+    const calendar = dashboard.querySelector('.calendar-table');
+    const printedCalendar = print.querySelector('.calendar-table');
+    if (!printedCalendar) return () => sheet.cloneNode(true);
+
+    // Each strip only paints the calendar cells that intersect its piece of the paper.
+    const tableLeft = calendar.offsetLeft - (compact ? 0 : width);
+    const cells = [...calendar.querySelectorAll('th, td')].map(cell => {
+      const left = cell.offsetLeft;
+      const cellWidth = cell.offsetWidth;
+      const element = cell.cloneNode(true);
+      Object.assign(element.style, {left: `${left}px`, top: `${cell.offsetTop}px`,
+        width: `${cellWidth}px`, height: `${cell.offsetHeight}px`});
+      return {element, left: tableLeft + left, right: tableLeft + left + cellWidth};
+    });
+    printedCalendar.classList.add('record-calendar-print');
+    printedCalendar.style.height = `${calendar.offsetHeight}px`;
+    for (const row of printedCalendar.rows) row.replaceChildren();
+    while (printedCalendar.tBodies[0].rows.length > 1) printedCalendar.tBodies[0].deleteRow(-1);
+
+    return (index) => {
+      const copy = sheet.cloneNode(true);
+      const table = copy.querySelector('.record-calendar-print');
+      const start = width * index / leafSections.length - 2;
+      const end = width * (index + 1) / leafSections.length + 2;
+      for (const {element, left, right} of cells) {
+        if (right < start || left > end) continue;
+        const group = element.tagName === 'TH' ? table.tHead : table.tBodies[0];
+        group.rows[0].append(element.cloneNode(true));
+      }
+      return copy;
     };
   }
 
-  window.playRecordTurn = async ({source, closing = false, backwards = false}) => {
+  window.playRecordTurn = async ({opening = false, closing = false, backwards = false, outgoingPages = []}) => {
+    const changingSection = opening || closing;
+    playPaperSound();
     if (reducedMotion.matches || !recordFrame.animate) return;
-    const zooming = Boolean(source);
-    const duration = zooming ? (closing ? 460 : 660) : 440;
+    const duration = changingSection ? 720 : 680;
     const animations = [];
     const animate = (element, frames, options = {}) => {
       animations.push(element.animate(frames, {duration, fill: 'both', ...options}));
     };
 
     recordTurn.hidden = false;
-    recordContent.forEach((element) => { element.inert = true; });
+    diary.dataset.pageTurn = '';
+    diary.style.setProperty('--diary-tilt-strength', '0deg');
 
     try {
-      if (zooming) {
-        const {transformOrigin, compact, full} = recordZoom(source);
-        recordFrame.style.transformOrigin = transformOrigin;
-        recordDialog.style.setProperty('--record-duration', duration + 'ms');
-        recordDialog.dataset.motion = closing ? 'closing' : 'opening';
-        const direction = closing ? 'reverse' : 'normal';
-        const easing = closing ? 'cubic-bezier(.24, .44, .43, 1)' : 'cubic-bezier(.16, .72, .24, 1)';
-        animate(recordFrame, [{transform: compact}, {transform: full}], {direction, easing});
-        animate(recordFrame, [{opacity: 0}, {opacity: 1, offset: .16}, {opacity: 1}], {direction});
+      const [oldLeft, oldRight] = outgoingPages;
+      const [newLeft, newRight] = recordPages;
+      const compact = matchMedia('(max-width: 880px)').matches;
+      const rightOrCompact = compact ? newLeft : newRight;
+      const front = backwards ? rightOrCompact : (compact ? oldLeft : oldRight) ?? rightOrCompact;
+      const back = backwards ? oldLeft ?? newLeft : newLeft;
+      const width = parseFloat(getComputedStyle(recordLeaf).width);
+      const frontCopy = changingSection ? null : copyRecordPage(front);
+      const frontPage = changingSection ? dashboardPrint(compact, width) : () => frontCopy.cloneNode(true);
+      const backPage = copyRecordPage(back);
+      const stationary = compact ? (backwards ? oldLeft : null) : backwards ? oldRight : oldLeft;
+      if (stationary) {
+        underpage.classList.toggle('record-underpage-right', backwards);
+        underpage.replaceChildren(copyRecordPage(stationary));
+        if (compact) {
+          animate(underpage, [
+            {clipPath: 'inset(0 0 0 0)'},
+            {clipPath: 'inset(0 0 0 0)', offset: .42, easing: 'ease-in-out'},
+            {clipPath: 'inset(0 0 0 100%)'}
+          ]);
+        }
       }
-      animate(recordLeaf, leafFrames, {direction: backwards ? 'reverse' : 'normal'});
-      animate(recordTurn, [
-        {opacity: 1},
-        {opacity: 1, offset: .72},
-        {opacity: 0}
-      ], {direction: closing ? 'reverse' : 'normal'});
-      animate(recordShadow, [{opacity: 0}, {opacity: .57, offset: .53}, {opacity: 0}]);
-      for (const element of recordContent) {
-        animate(element, closing
-          ? [{opacity: 1, easing: 'ease-in'}, {opacity: 0, offset: .32}, {opacity: 0}]
-          : [{opacity: 0}, {opacity: 0, offset: .4, easing: 'ease-out'}, {opacity: 1}]);
+      const turnDirection = backwards ? 'reverse' : 'normal';
+      const motion = pageTurnFrames(width);
+      leafSections.forEach((section, index) => {
+        section.children[0].append(frontPage(index));
+        section.children[1].append(backPage.cloneNode(true));
+        animate(section, motion.sections[index], {direction: turnDirection});
+      });
+      animate(recordShadow, motion.shadow, {direction: turnDirection});
+      if (changingSection) {
+        if (!compact) {
+          // Keep the stationary page in the book while the printed face sweeps over it.
+          for (const page of [...dashboardRight, newLeft]) animate(page, [{opacity: 0}, {opacity: 0}]);
+        } else if (opening) {
+          animate(dashboard, [{opacity: 0}, {opacity: 0}]);
+        } else {
+          for (const page of recordPages) animate(page, [{opacity: 1}, {opacity: 0, offset: .48}, {opacity: 0}]);
+        }
+        animate(recordToolbar, [{opacity: 0}, {opacity: 0, offset: .82}, {opacity: 1}],
+          {direction: turnDirection});
       }
       await Promise.allSettled(animations.map((animation) => animation.finished));
     } finally {
       recordTurn.hidden = true;
       animations.forEach((animation) => animation.cancel());
-      recordFrame.style.removeProperty('transform-origin');
-      recordDialog.style.removeProperty('--record-duration');
-      delete recordDialog.dataset.motion;
-      recordContent.forEach((element) => { element.inert = false; });
+      underpage.replaceChildren();
+      for (const section of leafSections) {
+        section.children[0].replaceChildren();
+        section.children[1].replaceChildren();
+      }
+      delete diary.dataset.pageTurn;
     }
   };
 })();

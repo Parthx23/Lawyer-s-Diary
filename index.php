@@ -69,42 +69,33 @@ function versionedAsset(string $path): string {
 <body<?= $openAfterSignIn ? ' data-open-after-sign-in' : '' ?>>
 <a class="skip-link" id="skipLink" href="#sign-in">Skip to sign in</a>
 <main id="landing">
+  <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+    <filter id="justice-detail" color-interpolation-filters="sRGB">
+      <feConvolveMatrix order="3" kernelMatrix="0 -.16 0 -.16 1.64 -.16 0 -.16 0" preserveAlpha="true"/>
+    </filter>
+  </svg>
   <div class="landing-backdrop" aria-hidden="true">
-    <div class="postcard-canvas">
-      <div class="postcard-assemblage">
-        <?php foreach ([
-            ['letter', 151, 37, 945, 579, -6, 0.14, -3],
-            ['news-left', 0, 0, 463, 256, 8, 0.21, 4],
-            ['news-right', 899, 0, 409, 277, -10, 0.17, -5],
-            ['foliage', 148, 299, 94, 245, -19, 0.2, -9],
-            ['townhouse', 0, 184, 188, 443, -13, 0.24, -5],
-            ['mansard', 95, 262, 379, 474, 12, 0.3, 4],
-            ['cathedral', 515, 203, 257, 503, -12, 0.29, -5],
-            ['street', 447, 593, 145, 143, -14, 0.25, -6],
-            ['masonry', 566, 528, 251, 208, 18, 0.2, 5],
-            ['brick-spire', 804, 375, 60, 208, -13, 0.29, -4],
-            ['brick-towers', 780, 437, 185, 299, 7, 0.24, 5],
-            ['clocktower', 931, 83, 182, 383, 9, 0.27, 4],
-            ['blue-dome', 1079, 198, 229, 224, -14, 0.2, -4],
-            ['portico', 928, 383, 380, 353, 8, 0.24, 5],
-            ['postmark', 700, 86, 240, 124, -11, 0.21, -6],
-            ['stamp', 1035, 0, 150, 88, -36, 0.21, -10],
-            ['bird', 45, 0, 260, 310, 11, 0.24, 8],
-            ['corner-card', 0, 592, 186, 144, 17, 0.22, 8],
-            ['papers', 967, 564, 341, 172, -15, 0.18, -5],
-        ] as [$fragment, $x, $y, $width, $height, $drift, $rise, $tilt]): ?>
-          <img class="postcard-piece" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-            data-src="<?= versionedAsset('assets/collage/postcard-original-' . $fragment . '.webp') ?>"
-            width="<?= $width ?>" height="<?= $height ?>" alt="" decoding="async" fetchpriority="low"
-            style="--fragment-x: <?= $x / 1308 * 100 ?>%; --fragment-y: <?= $y / 736 * 100 ?>%; --fragment-width: <?= $width / 1308 * 100 ?>%;"
-            data-drift="<?= $drift ?>" data-rise="<?= $rise ?>" data-tilt="<?= $tilt ?>">
-        <?php endforeach; ?>
+    <div class="cover-art">
+      <div class="postcard-canvas">
+        <div class="postcard-assemblage">
+          <?php foreach ([
+              ['townhouse', -5, -2, 23, -14, 0.20, -4],
+              ['cathedral', 33, -1, 32, -8, 0.27, -4],
+              ['clocktower', 69, 10, 20, 10, 0.26, 4],
+              ['mansard', 13, -1, 30, 12, 0.23, 4],
+              ['brick-tower', 58, -3, 22, -12, 0.19, -5],
+              ['portico', 77, -4, 28, 9, 0.24, 4],
+          ] as [$fragment, $x, $bottom, $width, $drift, $rise, $tilt]): ?>
+            <img class="postcard-piece" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+              data-src="<?= versionedAsset('assets/collage/postcard-' . $fragment . '.webp') ?>"
+              alt="" decoding="async" fetchpriority="low"
+              style="--fragment-x: <?= $x ?>%; --fragment-bottom: <?= $bottom ?>%; --fragment-width: <?= $width ?>%;"
+              data-drift="<?= $drift ?>" data-rise="<?= $rise ?>" data-tilt="<?= $tilt ?>">
+          <?php endforeach; ?>
+        </div>
       </div>
-      <picture class="postcard-plate">
-        <source media="(max-width: 720px)" srcset="<?= versionedAsset('assets/collage/postcard-original-mobile.webp') ?>">
-        <img src="<?= versionedAsset('assets/collage/postcard-original.webp') ?>" alt="" width="1308" height="736" fetchpriority="high">
-      </picture>
     </div>
+    <div class="entry-art"></div>
     <div class="landing-shade"></div>
   </div>
   <div class="justice-rail" aria-hidden="true">
@@ -123,12 +114,7 @@ function versionedAsset(string $path): string {
         <a class="cover-link" href="#sign-in"><?= $signedIn ? 'Open diary' : 'Sign in' ?> <span aria-hidden="true">&nearr;</span></a>
       </div>
       <div class="court-scene">
-        <div class="cover-print" aria-hidden="true">
-          <picture>
-            <source media="(max-width: 720px)" srcset="<?= versionedAsset('assets/collage/postcard-original-mobile.webp') ?>">
-            <img src="<?= versionedAsset('assets/collage/postcard-original.webp') ?>" alt="" width="1308" height="736" fetchpriority="high">
-          </picture>
-        </div>
+        <div class="cover-opening" aria-hidden="true"></div>
         <div class="cover-type">
           <p class="court-session">Court in session</p>
           <h1 id="coverTitle" aria-label="Lawyer’s Diary"><span class="cover-title-line">Lawyer’s</span> <em class="cover-title-line">Diary</em></h1>
@@ -164,7 +150,7 @@ function versionedAsset(string $path): string {
           </div>
           <div class="demo-access">
             <button class="text-button" id="openDemoButton" type="button">Open demo diary <span aria-hidden="true">&nearr;</span></button>
-            <span>Practice with sample hearings in this browser session.</span>
+            <span>Demo changes reset when you refresh the page.</span>
           </div>
           <p class="error" id="lawyerError" role="alert"<?= $signInMessage === '' ? ' hidden' : '' ?>><?= htmlspecialchars($signInMessage, ENT_QUOTES, 'UTF-8') ?></p>
           <noscript><p class="error">Enable JavaScript to open a diary.</p></noscript>
@@ -176,10 +162,13 @@ function versionedAsset(string $path): string {
 
 <main class="workspace" id="workspace" hidden>
   <div class="diary-volume book-spread">
+  <div class="diary-cover-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="diary-dashboard" id="diaryDashboard">
     <section class="hero" aria-labelledby="workspaceTitle">
       <div class="hero-content">
         <p class="eyebrow" id="todayLabel"></p>
-        <h2 id="workspaceTitle" tabindex="-1">Welcome, <span id="welcomeName"></span></h2>
+        <h2 class="workspace-title" id="workspaceTitle" tabindex="-1">Hearing <em>diary</em></h2>
+        <p class="diary-owner" id="welcomeName"></p>
       </div>
       <button class="button primary add-button" id="addEntryBtn" type="button"><span aria-hidden="true">+</span> Add hearing</button>
     </section>
@@ -284,8 +273,67 @@ function versionedAsset(string $path): string {
       </section>
     </aside>
   </div>
+    <section class="record-frame" id="recordView" aria-labelledby="recordTitle" hidden>
+          <div class="record-toolbar">
+            <button class="button secondary" type="button" id="closeRecord"><span aria-hidden="true">&larr;</span> <span id="recordBackLabel">Back to diary</span></button>
+          </div>
+          <div class="record-book">
+            <section class="record-page record-page-left" aria-labelledby="recordTitle">
+              <span class="record-folio" id="recordLeftPage"></span>
+              <p class="eyebrow record-number" id="recordNumber"></p>
+              <h2 class="record-title" id="recordTitle" tabindex="-1"></h2>
+              <h3 class="record-section-title">Case overview</h3>
+              <dl id="recordDetails" class="record-details"></dl>
+              <section class="matter-history" id="matterHistory" aria-labelledby="historyTitle" hidden>
+                <h3 class="record-section-title" id="historyTitle">Other hearing dates</h3>
+                <ul id="historyList"></ul>
+              </section>
+              <button class="record-arrow" id="previousRecord" type="button" aria-label="Previous hearing pages" aria-keyshortcuts="ArrowLeft">&larr;</button>
+            </section>
+            <section class="record-page record-page-right" aria-labelledby="recordNotesTitle">
+              <span class="record-folio" id="recordRightPage"></span>
+              <div class="record-notes"><h3 class="record-section-title" id="recordNotesTitle">Hearing notes</h3><p id="recordNotes"></p></div>
+              <section class="case-files" aria-labelledby="caseFilesTitle">
+                <div class="case-files-heading">
+                  <h3 id="caseFilesTitle">Case files</h3>
+                  <span id="caseFilesCount" hidden></span>
+                </div>
+                <p class="case-files-hint" id="caseFilesHint"></p>
+                <form class="case-file-form" id="caseFileForm" hidden>
+                  <label for="caseFileInput">Attach an image or document</label>
+                  <input id="caseFileInput" type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.docx" aria-describedby="caseFilesHint" required>
+                  <button class="button secondary" id="caseFileUpload" type="submit">Upload file</button>
+                </form>
+                <p class="case-file-status" id="caseFilesStatus" role="status" hidden></p>
+                <ul class="case-file-list" id="caseFilesList" aria-label="Attached case files"></ul>
+              </section>
+              <p class="error" id="recordError" role="alert" hidden></p>
+              <div class="modal-actions">
+                <button class="button primary" id="editRecord" type="button">Edit hearing</button>
+                <button class="button secondary" id="scheduleNext" type="button">Schedule next hearing</button>
+                <button class="button danger" id="deleteRecord" type="button">Delete hearing</button>
+              </div>
+              <button class="record-arrow" id="nextRecord" type="button" aria-label="Next hearing pages" aria-keyshortcuts="ArrowRight">&rarr;</button>
+            </section>
+            <div class="record-turn" id="recordTurn" aria-hidden="true" inert hidden>
+              <div class="record-underpage"></div>
+              <div class="record-turn-shadow"></div>
+              <?php $leafSections = 16; ?>
+              <div class="record-leaf" style="--leaf-sections: <?= $leafSections ?>">
+                <?php for ($section = 0; $section < $leafSections; $section++): ?>
+                  <div class="record-leaf-section" style="--leaf-index: <?= $section ?>">
+                    <div class="record-leaf-face record-leaf-front"></div>
+                    <div class="record-leaf-face record-leaf-back"></div>
+                  </div>
+                <?php endfor; ?>
+              </div>
+            </div>
+          </div>
+    </section>
+  </div>
 </main>
 
+<audio id="pageTurnSound" src="<?= versionedAsset('assets/collage/page-turn.mp3') ?>" preload="auto"></audio>
 <div class="folio-transition" id="folioTransition" aria-hidden="true" hidden>
   <div class="folio-stage">
     <div class="folio-scrim"></div>
@@ -307,54 +355,6 @@ function versionedAsset(string $path): string {
 </div>
 <section id="printSheet" aria-label="Printable daily docket" hidden></section>
 
-<dialog id="recordDialog" aria-labelledby="recordTitle" data-lenis-prevent>
-  <div class="record-scroll" id="recordScroll">
-    <div class="record-frame">
-      <div class="record-toolbar">
-        <button class="button secondary" type="button" id="closeRecord"><span aria-hidden="true">&larr;</span> <span id="recordBackLabel">Back to diary</span></button>
-      </div>
-      <div class="record-book book-spread">
-        <section class="record-page record-page-left" aria-labelledby="recordTitle">
-          <p class="eyebrow" id="recordNumber"></p>
-          <h2 id="recordTitle" tabindex="-1"></h2>
-          <h3 class="record-section-title">Case overview</h3>
-          <dl id="recordDetails" class="record-details"></dl>
-          <section class="matter-history" id="matterHistory" aria-labelledby="historyTitle" hidden>
-            <h3 class="record-section-title" id="historyTitle">Other hearing dates</h3>
-            <ul id="historyList"></ul>
-          </section>
-        </section>
-        <section class="record-page record-page-right" aria-labelledby="recordNotesTitle">
-          <div class="record-notes"><h3 class="record-section-title" id="recordNotesTitle">Hearing notes</h3><p id="recordNotes"></p></div>
-          <section class="case-files" aria-labelledby="caseFilesTitle">
-            <div class="case-files-heading">
-              <h3 id="caseFilesTitle">Case files</h3>
-              <span id="caseFilesCount" hidden></span>
-            </div>
-            <p class="case-files-hint" id="caseFilesHint"></p>
-            <form class="case-file-form" id="caseFileForm" hidden>
-              <label for="caseFileInput">Attach an image or document</label>
-              <input id="caseFileInput" type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.docx" aria-describedby="caseFilesHint" required>
-              <button class="button secondary" id="caseFileUpload" type="submit">Upload file</button>
-            </form>
-            <p class="case-file-status" id="caseFilesStatus" role="status" hidden></p>
-            <ul class="case-file-list" id="caseFilesList" aria-label="Attached case files"></ul>
-          </section>
-          <p class="error" id="recordError" role="alert" hidden></p>
-          <div class="modal-actions">
-            <button class="button primary" id="editRecord" type="button">Edit hearing</button>
-            <button class="button secondary" id="scheduleNext" type="button">Schedule next hearing</button>
-            <button class="button danger" id="deleteRecord" type="button">Delete hearing</button>
-          </div>
-        </section>
-        <div class="record-turn" id="recordTurn" aria-hidden="true" hidden>
-          <div class="record-turn-shadow"></div>
-          <div class="record-leaf"><i></i><i></i></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</dialog>
 
 <dialog id="entryDialog" aria-labelledby="modalTitle" data-lenis-prevent>
   <div class="modal-head">

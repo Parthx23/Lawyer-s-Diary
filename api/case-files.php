@@ -82,8 +82,8 @@ try {
     if (!storeCaseFile($pdo, $lawyerId, $hearingId, $upload)) respond(['error' => 'Hearing not found.'], 404);
     respond(['message' => 'Case file attached.'], 201);
 } catch (Throwable $error) {
-    if ($error instanceof PDOException && $error->getCode() === '42S02') {
-        respond(['error' => 'Case file storage needs the upgrade_case_files.sql database migration.'], 503);
+    if ($error instanceof PDOException && ($error->errorInfo[0] ?? null) === '42S02') {
+        respond(['error' => 'Case file storage needs the database/migrations/upgrade_case_files.sql migration.'], 503);
     }
     respond(['error' => 'Could not complete the case file request. Try again.'], 500);
 }
