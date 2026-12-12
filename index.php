@@ -114,26 +114,37 @@ function versionedAsset(string $path): string {
         <a class="cover-link" href="#sign-in"><?= $signedIn ? 'Open diary' : 'Sign in' ?> <span aria-hidden="true">&nearr;</span></a>
       </div>
       <div class="court-scene">
-        <div class="cover-opening" aria-hidden="true"></div>
+        <div class="film-layer" aria-hidden="true">
+          <video class="court-film" id="courtFilm" muted playsinline preload="none"
+            poster="<?= versionedAsset('assets/media/court-to-chamber.webp') ?>"
+            data-src="<?= versionedAsset('assets/media/court-to-chamber.mp4') ?>"<?= PHP_SAPI === 'cli-server' ? ' data-buffer-film' : '' ?>></video>
+          <div class="film-progress"></div>
+        </div>
         <div class="cover-type">
           <p class="court-session">Court in session</p>
           <h1 id="coverTitle" aria-label="Lawyer’s Diary"><span class="cover-title-line">Lawyer’s</span> <em class="cover-title-line">Diary</em></h1>
           <p class="cover-description">A private register for cases and court hearings.</p>
         </div>
-        <a class="cover-scroll" href="#sign-in"><span>Continue to the diary</span><span class="scroll-arrow" aria-hidden="true">&darr;</span></a>
+        <div class="cover-bottom">
+          <p class="film-scroll-hint" aria-hidden="true">Scroll to explore</p>
+          <a class="cover-scroll" href="#sign-in"><span>Continue to the diary</span><span class="scroll-arrow" aria-hidden="true">&darr;</span></a>
+        </div>
       </div>
     </div>
+    <div class="film-track" id="filmTrack" aria-hidden="true"></div>
   </section>
 
-  <button class="cover-link sound-toggle" id="landingSound" type="button" aria-pressed="false" title="Enable ambient audio and typing sounds"><span aria-hidden="true">&#9834;</span> Sound</button>
+  <button class="cover-link sound-toggle" id="landingSound" type="button" aria-pressed="false" title="Enable ambient audio"><span aria-hidden="true">&#9834;</span> Sound</button>
   <audio id="landingAudio" src="<?= versionedAsset('assets/collage/diary-ambience.mp3') ?>" preload="none" loop></audio>
   <section class="entry-chapter" id="sign-in" aria-labelledby="signInTitle" tabindex="-1">
     <div class="shell">
       <a class="back-cover" href="#cover"><span aria-hidden="true">&uarr;</span> Back to cover</a>
       <div class="entry-spread">
         <div class="entry-page">
-          <h2 id="signInTitle">Sign in,<br><em>Your Honor.</em></h2>
+          <p class="entry-kicker"><img src="<?= versionedAsset('assets/collage/scale.svg') ?>" alt="" width="24" height="24"> Hearing Diary</p>
+          <h2 id="signInTitle">Sign in,<br><em>Your <span>Honor.</span></em></h2>
           <p class="landing-intro"><?= $signedIn ? 'Your private hearing diary is ready.' : 'Use your Google account to open your private hearing diary.' ?></p>
+          <img class="entry-engraving" src="<?= versionedAsset('assets/collage/sign-in-engraving.webp') ?>" alt="" width="720" height="720" loading="lazy" decoding="async">
           <div class="sign-in-actions">
             <?php if ($signedIn): ?>
               <button class="button primary" id="openDiaryButton" type="button">Open my diary <span aria-hidden="true">&rarr;</span></button>
@@ -142,10 +153,18 @@ function versionedAsset(string $path): string {
                 <button class="text-button" type="submit">Sign out</button>
               </form>
             <?php elseif ($googleReady): ?>
-              <a class="button google-sign-in" id="googleSignIn" href="auth/google.php">Continue with Google <span aria-hidden="true">&rarr;</span></a>
+              <a class="button google-sign-in" id="googleSignIn" href="auth/google.php">
+                <span class="google-sign-in-mark"><img src="<?= versionedAsset('assets/collage/google-g.png') ?>" alt="" width="20" height="20"></span>
+                <span class="google-sign-in-label">Continue with Google</span>
+                <span class="google-sign-in-arrow" aria-hidden="true">&rarr;</span>
+              </a>
             <?php else: ?>
-              <button class="button google-sign-in" type="button" disabled>Continue with Google</button>
-              <p class="landing-help">Google sign-in needs an OAuth client. The demo is available below.</p>
+              <button class="button google-sign-in" type="button" aria-describedby="googleSignInHelp" disabled>
+                <span class="google-sign-in-mark"><img src="<?= versionedAsset('assets/collage/google-g.png') ?>" alt="" width="20" height="20"></span>
+                <span class="google-sign-in-label">Continue with Google</span>
+                <span class="google-sign-in-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+              <p class="landing-help" id="googleSignInHelp">Google sign-in needs an OAuth client. The demo is available below.</p>
             <?php endif; ?>
           </div>
           <div class="demo-access">

@@ -72,13 +72,13 @@
 }
 #workspaceTitle {
   margin-block: 0;
-  font-size: clamp(2rem, 3.05vw, 3.1rem);
+  font-size: var(--type-8);
   line-height: 1.13;
   letter-spacing: -.035em;
   overflow-wrap: anywhere;
 }
 #workspaceTitle span { display: block; }
-.diary-open .hero .eyebrow { margin-bottom: 9px; font-size: .78rem; letter-spacing: .07em; }
+.diary-open .hero .eyebrow { margin-bottom: 9px; font-size: var(--type-xs); letter-spacing: .07em; }
 .diary-index { grid-area: index; padding: var(--page-inset) var(--page-inset) 0; }
 .diary-index-header {
   display: flex;
@@ -98,11 +98,11 @@
 .search-input input { padding-inline-start: 40px; }
 
 .diary-index .register-head { align-items: center; padding: 0 0 15px; }
-.diary-index h2 { font-size: clamp(1.68rem, 2.4vw, 2.2rem); letter-spacing: -.025em; }
+.diary-index h2 { font-size: var(--type-6); letter-spacing: -.025em; }
 .diary-index .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; padding: 0 0 10px; }
-.diary-index .filters label { color: var(--ink); font-size: .875rem; }
+.diary-index .filters label { color: var(--ink); font-size: var(--type-sm); }
 .diary-index .search-field, .diary-index .date-filter { grid-column: 1 / -1; }
-.diary-index .date-filter > summary { justify-content: space-between; background: #fff9ef; font-size: .875rem; }
+.diary-index .date-filter > summary { justify-content: space-between; background: #fff9ef; font-size: var(--type-sm); }
 .diary-index .active-filters { padding: 0 0 10px; }
 .metrics {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -114,7 +114,7 @@
 .metric + .metric, .metric:nth-child(n+3) { border-color: #d8c5b0; }
 .metric:nth-child(3) { border-inline-start: 0; }
 .metric:nth-child(n+3) { border-top: 1px solid var(--rule); }
-.metric span, #resultCount { color: var(--text); font-size: .875rem; }
+.metric span, #resultCount { color: var(--text); font-size: var(--type-sm); }
 .metric-upcoming strong { color: #24563d; }
 .metric-completed strong { color: #385266; }
 .diary-open .register {
@@ -127,16 +127,16 @@
 .register :is(.hearing-calendar, .results-bar, .pagination) { padding-inline: 0; }
 .register .results-bar { border-top: 0; }
 .register #registerTable { background: #fbf3e6; border: 1px solid var(--rule); }
-.filters input, .filters select { min-height: 44px; font-size: 1rem; }
+.filters input, .filters select { min-height: 44px; font-size: var(--type-base); }
 .date-filter > summary { min-height: 44px; }
-.register tbody td { font-size: .9375rem; }
+.register tbody td { font-size: var(--type-sm); }
 .register .calendar-table td { font-size: inherit; }
-.register th { font-size: .75rem; letter-spacing: .045em; }
+.register th { font-size: var(--type-xs); letter-spacing: .045em; }
 .register .row-main { line-height: 1.3; }
-.row-sub, .agenda-meta { font-size: .875rem; }
-.agenda-case { color: var(--ink); font-size: 1rem; line-height: 1.35; }
+.row-sub, .agenda-meta { font-size: var(--type-sm); }
+.agenda-case { color: var(--ink); font-size: var(--type-base); line-height: 1.35; }
 .agenda { padding: 26px 0 0; }
-.agenda h2 { font-size: clamp(1.4rem, 2vw, 1.75rem); }
+.agenda h2 { font-size: var(--type-4); }
 .agenda-list { margin-top: 12px; border-bottom: 1px solid var(--overview-rule); }
 .agenda-list li { padding: 0; border-color: var(--overview-rule); }
 .agenda-list .agenda-list-empty { padding-block: 12px; }
@@ -161,9 +161,9 @@
 
 .case-files { margin-top: 17px; border: 1px solid #decbb8; border-radius: 6px; background: #f6ecdf; padding: 13px; }
 .case-files-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 9px; }
-.case-files h3 { color: var(--ink); font: 500 1.35rem/1.1 var(--display); }
-.case-files-heading > span { color: var(--muted); font-size: .78rem; }
-.case-files-hint, .case-file-status { color: var(--muted); margin-top: 5px; font-size: .81rem; }
+.case-files h3 { color: var(--ink); font: 500 var(--type-2)/1.1 var(--display); }
+.case-files-heading > span { color: var(--muted); font-size: var(--type-xs); }
+.case-files-hint, .case-file-status { color: var(--muted); margin-top: 5px; font-size: var(--type-xs); }
 .case-file-status.error { color: #8b352e; }
 .case-file-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; align-items: stretch; margin-top: 12px; }
 .case-file-form label { grid-column: 1 / -1; }
@@ -171,7 +171,7 @@
 :is(.case-file-form, .hearing-attachment) input::file-selector-button {
   cursor: pointer;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--button-radius);
   margin-right: 7px;
   padding: 7px 9px;
   background: #ede0d5;
@@ -231,20 +231,20 @@
   justify-self: center;
   padding: max(76px, var(--page-inset)) var(--page-inset) var(--page-inset);
   color: var(--ink);
-  font-size: 1rem;
+  font-size: var(--type-base);
   line-height: 1.55;
 }
 .record-title {
   max-width: 24ch;
   margin: 7px 0 clamp(23px, 3vw, 38px);
-  font-size: clamp(1.95rem, 3.3vw, 3rem);
+  font-size: var(--type-9);
   line-height: 1.12;
   letter-spacing: -.035em;
   text-wrap: balance;
 }
 .record-page :is(.record-section-title, #caseFilesTitle) {
   color: var(--ink);
-  font: 550 clamp(1.28rem, 1.75vw, 1.58rem)/1.15 var(--display);
+  font: 550 var(--type-3)/1.15 var(--display);
 }
 .record-page .record-details { display: block; margin-top: 13px; }
 .record-page .record-details div {
@@ -258,9 +258,9 @@
   padding: 11px 0;
   background: transparent;
 }
-.record-page .record-details dt { color: var(--record-muted); font-size: .875rem; }
+.record-page .record-details dt { color: var(--record-muted); font-size: var(--type-sm); }
 .record-page .record-details dd { margin: 0; font-weight: 550; }
-.record-page .pill { font-size: .8rem; }
+.record-page .pill { font-size: var(--type-xs); }
 .record-page .matter-history { margin-top: 23px; padding-top: 15px; border-color: var(--record-rule); }
 .record-page .history-link { padding-block: 10px; }
 .record-page .record-notes { margin-top: 0; }
@@ -279,7 +279,7 @@
   border-radius: 0;
   background: transparent;
 }
-.record-page :is(.case-files-hint, .case-file-status) { margin-top: 9px; font-size: .94rem; }
+.record-page :is(.case-files-hint, .case-file-status) { margin-top: 9px; font-size: var(--type-sm); }
 .record-page .case-files-hint { color: var(--record-muted); max-width: 50ch; }
 .record-page .modal-actions {
   justify-content: flex-start;
@@ -404,10 +404,10 @@
 }
 @media (max-width: 560px) {
   .diary-open .hero { grid-template-columns: minmax(0, 1fr); }
-  #workspaceTitle { font-size: clamp(1.8rem, 7.8vw, 2.3rem); }
+  #workspaceTitle, .record-title { font-size: var(--type-7); }
   .diary-open .hero .add-button { justify-self: start; }
   .register-head { align-items: flex-start; }
-  .case-file-form input, .filters input, .filters select { font-size: 1rem; }
+  .case-file-form input, .filters input, .filters select { font-size: var(--type-base); }
   .case-file-remove { min-height: 44px; }
 }
 @media (max-width: 440px) {
@@ -510,7 +510,7 @@ body.diary-open {
 }
 .diary-index-header .brand {
   color: var(--diary-brown);
-  font: 500 clamp(1.13rem, 1.4vw, 1.45rem)/1.1 var(--display);
+  font: 500 var(--type-2)/1.1 var(--display);
   letter-spacing: -.025em;
 }
 .diary-index-header .brand-mark { background: #eaddc6; color: #704638; }
@@ -520,15 +520,12 @@ body.diary-open {
   color: var(--diary-brown);
 }
 .diary-volume #signOutBtn:hover { background: #eadcc5; }
-.diary-index #registerTitle { font-size: clamp(1.8rem, 2.6vw, 2.8rem); line-height: 1; letter-spacing: -.045em; }
+.diary-index #registerTitle { font-size: var(--type-7); line-height: 1; letter-spacing: -.045em; }
 .diary-index .view-switch {
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid #bda88b;
-  border-radius: 0;
-  padding: 0;
+  background: #dfc9aa45;
+  border: 1px solid #bda88b;
+  border-radius: var(--button-radius);
 }
-.diary-index .view-switch button { border-radius: 4px 4px 0 0; }
 .diary-volume #registerTitle, .diary-volume .view-switch button { color: var(--diary-brown); }
 .diary-index .view-switch button[aria-pressed="true"] { background: #60432d; color: #fff4df; }
 .diary-index .filters :is(input, select, summary) {
@@ -536,6 +533,7 @@ body.diary-open {
   border-radius: 4px;
   background-color: #fffaf0;
 }
+.diary-index .date-filter > summary { border-radius: var(--button-radius); }
 .diary-dashboard > .hero {
   position: relative;
   isolation: isolate;
@@ -554,18 +552,17 @@ body.diary-open {
 }
 .diary-volume :is(#workspaceTitle, .workspace-title) {
   color: var(--diary-brown);
-  font-size: clamp(2.35rem, 4.3vw, 4.65rem);
+  font-size: var(--type-11);
   line-height: .98;
   letter-spacing: -.06em;
 }
 .diary-volume .workspace-title em { color: #745638; font-weight: inherit; }
-.diary-volume .hero .eyebrow { color: #694838; letter-spacing: .12em; font-size: .72rem; }
-.diary-owner { margin-top: 9px; font-size: .96rem; color: #5e4742; overflow-wrap: anywhere; }
+.diary-volume .hero .eyebrow { color: #694838; letter-spacing: .12em; font-size: var(--type-2xs); }
+.diary-owner { margin-top: 9px; font-size: var(--type-base); color: #5e4742; overflow-wrap: anywhere; }
 .diary-volume .add-button {
   background: linear-gradient(#6c4d34, #4d3626);
   color: #fff2d8;
   border: 1px solid #705239;
-  border-radius: 4px;
   box-shadow: inset 0 0 0 2px #533a28, inset 0 0 0 3px #c19867a0, 0 3px 6px #3f282041;
   padding-inline: 17px;
   white-space: nowrap;
@@ -588,8 +585,8 @@ body.diary-open {
   border: 0;
 }
 .diary-volume .metric + .metric { border-inline-start: 1px solid #d3c0a6; }
-.diary-volume .metric strong { color: var(--diary-brown); font-size: clamp(1.5rem, 2.7vw, 2.55rem); line-height: 1; }
-.diary-volume .metric span { color: #65524c; font-size: clamp(.68rem, .9vw, .82rem); }
+.diary-volume .metric strong { color: var(--diary-brown); font-size: var(--type-7); line-height: 1; }
+.diary-volume .metric span { color: #65524c; font-size: var(--type-xs); }
 .diary-volume .agenda {
   position: relative;
   margin-top: 25px;
@@ -614,7 +611,7 @@ body.diary-open {
 }
 .diary-volume .agenda h2 {
   color: var(--diary-brown);
-  font: italic 500 clamp(1.4rem, 2.25vw, 2.12rem)/1.1 var(--display);
+  font: italic 500 var(--type-6)/1.1 var(--display);
   letter-spacing: -.042em;
 }
 .diary-volume .agenda-list { border: 0; margin-top: 9px; }
@@ -630,10 +627,9 @@ body.diary-open {
   border-radius: 0;
 }
 .diary-volume .agenda-item:focus-visible { outline-color: #705137; }
-.diary-volume .calendar-header h3 { color: var(--diary-brown); font-size: clamp(1.7rem, 2.65vw, 2.55rem); letter-spacing: -.045em; }
+.diary-volume .calendar-header h3 { color: var(--diary-brown); font-size: var(--type-7); letter-spacing: -.045em; }
 .diary-volume .calendar-navigation .button {
   border-color: #bca889;
-  border-radius: 4px;
   background: #f8edd7;
 }
 .diary-volume .calendar-navigation .button:hover { background: #edddbf; }
@@ -662,6 +658,7 @@ body.diary-open {
 .diary-volume .calendar-case[data-match="false"] { background: #f5eddf; color: #766350; }
 @media (max-width: 1050px) and (min-width: 881px) {
   .diary-dashboard > .hero { grid-template-columns: 1fr; justify-items: start; }
+  .diary-volume :is(#workspaceTitle, .workspace-title) { font-size: var(--type-9); }
 }
 @media (max-width: 880px) {
   .workspace { width: calc(100% - 24px); }
@@ -671,12 +668,15 @@ body.diary-open {
   }
   .diary-volume::before { inset: 6px; background: none; }
   .diary-dashboard > .hero { padding-bottom: 16px; }
+  .diary-volume :is(#workspaceTitle, .workspace-title) { font-size: var(--type-9); }
+  .diary-volume .agenda h2 { font-size: var(--type-5); }
   .diary-volume .diary-summary { margin-top: 0; }
 }
 @media (max-width: 560px) {
   .diary-dashboard > .hero { grid-template-columns: 1fr; justify-items: start; }
-  .diary-volume :is(#workspaceTitle, .workspace-title) { font-size: clamp(2.1rem, 9vw, 3.2rem); }
-  .diary-index #registerTitle { font-size: 1.65rem; }
+  .diary-volume :is(#workspaceTitle, .workspace-title) { font-size: var(--type-7); }
+  .diary-volume :is(.metric strong, .calendar-header h3) { font-size: var(--type-5); }
+  .diary-index #registerTitle { font-size: var(--type-4); }
   .diary-volume .calendar-navigation .button { padding-inline: 8px; }
   .diary-volume .calendar-table td { height: 68px; }
   .diary-volume .agenda { margin-top: 18px; }
@@ -723,7 +723,7 @@ body.diary-open {
   top: 19px;
   inset-inline-end: var(--page-inset);
   color: #755638;
-  font: 650 .73rem/1.2 "DM Sans", sans-serif;
+  font: 650 var(--type-2xs)/1.2 "DM Sans", sans-serif;
   letter-spacing: .13em;
   text-transform: uppercase;
 }
@@ -734,10 +734,10 @@ body.diary-open {
   height: 42px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--button-radius);
   background: transparent;
   color: #654630;
-  font: 1.45rem/1 Georgia, serif;
+  font: var(--type-3)/1 Georgia, serif;
 }
 #previousRecord { inset-inline-start: var(--page-inset); }
 #nextRecord { inset-inline-end: var(--page-inset); }
@@ -752,7 +752,7 @@ body.diary-open {
   border: 0;
   background: repeating-linear-gradient(transparent 0 calc(var(--note-line) - 1px), #a98d6555 calc(var(--note-line) - 1px) var(--note-line));
   color: #604632;
-  font: italic 500 1.12rem/var(--note-line) var(--display);
+  font: italic 500 var(--type-1)/var(--note-line) var(--display);
 }
 .record-page .pill { background: transparent; border: 1px solid #aa8d6d; color: #664a31; }
 .record-book .record-page .primary, #entryDialog .primary { background: #614329; color: #fff2db; }
